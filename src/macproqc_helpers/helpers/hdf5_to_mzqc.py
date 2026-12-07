@@ -41,7 +41,8 @@ def hdf5_entry_to_mzqc_metric(hdf5_file: h5py.File, key: str) -> qc.QualityMetri
     unit_accession = hdf5_file[key].attrs.get("unit_accession")
     if (unit_accession is not None) and len(unit_accession) > 0:
         unit_name = hdf5_file[key].attrs.get("unit_name")
-        metric_unit = {"unit_accession": unit_accession, "unit_name": unit_name}
+        # a unit is a CV parameter in mzQC, i.e. an object with "accession" and "name"
+        metric_unit = {"accession": unit_accession, "name": unit_name}
 
     if isinstance(hdf5_file[key], h5py.Dataset):
         if hdf5_file[key].shape[0] == 1:

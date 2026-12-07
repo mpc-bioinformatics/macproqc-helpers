@@ -156,14 +156,18 @@ def test_round_trip(tmp_path):
 
     def metrics(path):
         run = json.loads(Path(path).read_text())["mzQC"]["runQualities"][0]
-        return {m["accession"]: m["value"] for m in run["qualityMetrics"]}
+        return {m["accession"]: m for m in run["qualityMetrics"]}
 
     original = metrics(FIXTURE)
     round_trip = metrics(out_mzqc)
 
     assert round_trip.keys() == original.keys()
-    for accession, value in original.items():
-        np.testing.assert_allclose(round_trip[accession], value, err_msg=accession)
+    for accession, metric in original.items():
+        np.testing.assert_allclose(
+            round_trip[accession]["value"], metric["value"], err_msg=accession
+        )
+        # units are mzQC CV parameters: an object with "accession" and "name"
+        assert round_trip[accession]["unit"] == metric["unit"], accession
 
 
 def _modified_fixture(tmp_path, modify) -> Path:
