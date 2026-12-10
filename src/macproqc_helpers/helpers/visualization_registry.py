@@ -4,12 +4,18 @@ plus an editable, persisted config (`pca_raw` / `pca_all` / `in_summary_table`
 flags per metric) controlling which metrics feed the PCA plots and the
 summary table. See the `visualization` module docstring for the overall
 architecture.
+
+Metrics are identified by their accession (the part of the HDF5 key before
+"!"), which is the same in the files of all producers, e.g. "MS:4000059" for
+"MS:4000059 ! nr_MS1" (DDA metrics extraction) and "MS:4000059 !
+number_of_MS1_spectra" (mzqc-to-hdf5, DIA). Tables and plots name a metric by
+the `qc_short_name` attribute of the HDF5 entry.
 """
 
 import json
 import logging
 import os
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import h5py
 
@@ -23,91 +29,127 @@ TYPE_ARRAY = "array"
 TYPE_DATAFRAME = "dataframe"
 
 # Metrics whose per-file column set is not fixed/enumerable (it differs by
-# instrument vendor, e.g. Thermo vs. Bruker headers). Tracked as a single
-# opaque registry entry - the actual columns are discovered dynamically from
-# the data every run (see `plot_additional_headers`), not enumerated here.
-DYNAMIC_COLUMN_METRICS = {"Extracted_Headers", "Extracted_Log_Headers"}
+# instrument vendor, e.g. Thermo vs. Bruker headers). Tracked as opaque
+# registry entries - the actual columns are discovered dynamically from the
+# data every run (see `plot_additional_headers`), not enumerated here. These
+# are the accessions of the 'Extracted_Headers'/'Extracted_Log_Headers' keys.
+DYNAMIC_COLUMN_METRICS = {"THERMO", "BRUKER", "THERMO_LOG"}
 
-# Default metric order/columns for 00_table_summary.csv. Only used to seed
-# the `in_summary_table` flag for metrics the very first time they are seen
-# in a brand-new (or not-yet-edited) metric registry file.
+# Metrics of DIA data (mzqc-to-hdf5 of the DIAuditor output) without a
+# counterpart in the DDA metrics; all of them are ID free metrics.
+DIA_METRICS = [
+    "MS:4000067",  # MS_run_duration
+    "MS:4000069",  # m_z_acquisition_range
+    "MS:4000190",  # MS1_TIC_quantile_RT
+    "MS:4000191",  # MS2_TIC_quantile_RT
+    "MS:4000192",  # MS1_median_cycle_time
+    "MS:4000193",  # DIA_isolation_window_median_cycle_time
+    "MS:4000194",  # DIA_isolation_window_count_4000194
+    "MS:4000195",  # DIA_isolation_window_m_z_widths
+    "MS:4000196",  # DIA_isolation_window_count_4000196
+    "MS:4000197",  # DIA_isolation_window_half_TIC_RT
+    "MS:4000198",  # DIA_isolation_window_TIC
+    "MS:4000199",  # DIA_isolation_window_peak_count
+]
+
+# Default metric order/columns for 00_table_summary.csv (by accession, with
+# the short name of the DDA metrics extraction). Only used to seed the
+# `in_summary_table` flag for metrics the very first time they are seen in a
+# brand-new (or not-yet-edited) metric registry file.
 DEFAULT_SUMMARY_TABLE_METRICS = [
     "filename",
-    "startTime",
-    "RT_range",
-    "nr_MS1",
-    "nr_MS2",
-    "accumulated_MS1_TIC",
-    "accumulated_MS2_TIC",
-    "base_peak_intensity_max",
-    "total_ion_current_max",
-    "base_peak_intensity_maxima_per_time_range",
-    "total_ion_current_maxima_per_time_ranges",
-    "MS2_prec_charge_fraction",
-    "RT_MS1_quantiles",
-    "RT_MS2_quantiles",
-    "RT_TIC_quantiles",
-    "MS1_freq_max",
-    "MS2_freq_max",
-    "MS1_density_quantiles",
-    "MS2_density_quantiles",
-    "MS1_TIC_change_quantiles",
-    "MS1_TIC_quantiles",
-    "nr_PSMs",
-    "nr_peptides",
-    "nr_protein_groups",
-    "nr_accessions",
-    "PSM_charge_fractions",
-    "PSM_missed_cleavages_fractions",
-    "nr_features",
-    "nr_ident_features",
-    "features_charges",
-    "ident_features_charge",
-    "spike_in_metrics",
-]
+    "LOCAL:startTime",  # startTime
+    "MS:4000070",  # RT_range
+    "MS:4000059",  # nr_MS1
+    "MS:4000060",  # nr_MS2
+    "MS:4000029",  # accumulated_MS1_TIC
+    "MS:4000030",  # accumulated_MS2_TIC
+    "MS:4000202",  # base_peak_intensity_max
+    "MS:4000204",  # total_ion_current_max
+    "MS:4000203",  # base_peak_intensity_maxima_per_time_range
+    "MS:4000205",  # total_ion_current_maxima_per_time_ranges
+    "MS:4000063",  # MS2_prec_charge_fraction
+    "MS:4000184",  # RT_MS1_quantiles
+    "MS:4000185",  # RT_MS2_quantiles
+    "MS:4000183",  # RT_TIC_quantiles
+    "MS:4000065",  # MS1_freq_max
+    "MS:4000066",  # MS2_freq_max
+    "MS:4000061",  # MS1_density_quantiles
+    "MS:4000062",  # MS2_density_quantiles
+    "MS:4000186",  # MS1_TIC_change_quantiles
+    "MS:4000187",  # MS1_TIC_quantiles
+    "MS:1003251",  # nr_PSMs
+    "MS:1003250",  # nr_peptides
+    "MS:1003327",  # nr_protein_groups
+    "MS:4000214",  # nr_accessions
+    "MS:4000209",  # PSM_charge_fractions
+    "MS:4000215",  # PSM_missed_cleavages_fractions
+    "MS:4000102",  # nr_features
+    "MS:4000103",  # nr_ident_features
+    "MS:4000207",  # features_charges
+    "MS:4000208",  # ident_features_charge
+    "MS:4000213",  # spike_in_metrics
+] + DIA_METRICS
 
 # Default metrics used for the PCA on raw (pre-identification) data. Only
 # used to seed the `pca_raw` flag for newly-discovered metrics.
 DEFAULT_PCA_RAW_METRICS = [
-    "RT_range",
-    "nr_MS1",
-    "nr_MS2",
-    "accumulated_MS1_TIC",
-    "accumulated_MS2_TIC",
-    "base_peak_intensity_max",
-    "total_ion_current_max",
-    "MS2_prec_charge_fraction",
-    "RT_MS1_quantiles",
-    "RT_MS2_quantiles",
-    "RT_TIC_quantiles",
-    "MS1_freq_max",
-    "MS2_freq_max",
-    "MS1_density_quantiles",
-    "MS2_density_quantiles",
-    "MS1_TIC_change_quantiles",
-    "MS1_TIC_quantiles",
-]
+    "MS:4000070",  # RT_range
+    "MS:4000059",  # nr_MS1
+    "MS:4000060",  # nr_MS2
+    "MS:4000029",  # accumulated_MS1_TIC
+    "MS:4000030",  # accumulated_MS2_TIC
+    "MS:4000202",  # base_peak_intensity_max
+    "MS:4000204",  # total_ion_current_max
+    "MS:4000063",  # MS2_prec_charge_fraction
+    "MS:4000184",  # RT_MS1_quantiles
+    "MS:4000185",  # RT_MS2_quantiles
+    "MS:4000183",  # RT_TIC_quantiles
+    "MS:4000065",  # MS1_freq_max
+    "MS:4000066",  # MS2_freq_max
+    "MS:4000061",  # MS1_density_quantiles
+    "MS:4000062",  # MS2_density_quantiles
+    "MS:4000186",  # MS1_TIC_change_quantiles
+    "MS:4000187",  # MS1_TIC_quantiles
+] + DIA_METRICS
 
 # Additional metrics used for the PCA on all (post-identification) data (on
 # top of DEFAULT_PCA_RAW_METRICS). Only used to seed the `pca_all` flag for
 # newly-discovered metrics.
 DEFAULT_PCA_ALL_EXTRA_METRICS = [
-    "nr_PSMs",
-    "nr_peptides",
-    "nr_protein_groups",
-    "nr_accessions",
-    "PSM_charge_fractions",
-    "PSM_missed_cleavages_fractions",
-    "nr_features",
-    "nr_ident_features",
-    "features_charges",
-    "ident_features_charge",
+    "MS:1003251",  # nr_PSMs
+    "MS:1003250",  # nr_peptides
+    "MS:1003327",  # nr_protein_groups
+    "MS:4000214",  # nr_accessions
+    "MS:4000209",  # PSM_charge_fractions
+    "MS:4000215",  # PSM_missed_cleavages_fractions
+    "MS:4000102",  # nr_features
+    "MS:4000103",  # nr_ident_features
+    "MS:4000207",  # features_charges
+    "MS:4000208",  # ident_features_charge
 ]
+
+# Units of time (UO), in seconds
+_SECONDS_PER_TIME_UNIT = {"UO:0000010": 1.0, "UO:0000031": 60.0}
 
 
 def _short_name(full_key: str) -> str:
     """Extract the short metric name from a full HDF5 key like 'ACC ! short_name'."""
     return full_key.split(HDF5_ACCESSION_SEPARATOR)[-1].strip()
+
+
+def _accession(full_key: str) -> str:
+    """Extract the accession from a full HDF5 key like 'ACC ! short_name' (the
+    whole key, if it has no separator)."""
+    return full_key.split(HDF5_ACCESSION_SEPARATOR)[0].strip()
+
+
+def _attr_str(attrs: h5py.AttributeManager, name: str) -> str:
+    """A string attribute (empty string if missing or not a string)."""
+    value = attrs.get(name)
+    if isinstance(value, bytes):
+        return value.decode("utf8", errors="replace")
+    return value if isinstance(value, str) else ""
 
 
 def build_metric_registry(hdf5_paths: List[str]) -> Dict[str, dict]:
@@ -127,41 +169,51 @@ def build_metric_registry(hdf5_paths: List[str]) -> Dict[str, dict]:
     Returns
     -------
     Dict[str, dict]
-        Mapping of short metric name -> {"type", "example_full_key",
-        "dynamic_columns"}. Only metrics actually present in at least one of
-        `hdf5_paths` are included. PCA/summary-table flags are not set here,
-        see `seed_default_flags`.
+        Mapping of metric accession -> {"type", "example_full_key",
+        "dynamic_columns", "qc_short_name", "unit_accession"} (short name and
+        unit as given in the first file containing the metric). Only metrics
+        actually present in at least one of `hdf5_paths` are included.
+        PCA/summary-table flags are not set here, see `seed_default_flags`.
     """
     non_single: Dict[str, bool] = {}
     example_full_key: Dict[str, str] = {}
     is_group: Dict[str, bool] = {}
+    short_names: Dict[str, str] = {}
+    units: Dict[str, str] = {}
 
     for path in hdf5_paths:
         with h5py.File(path, "r") as hdf:
             for key in hdf.keys():
-                short = _short_name(key)
-                example_full_key.setdefault(short, key)
+                accession = _accession(key)
                 item = hdf[key]
+                if accession not in example_full_key:
+                    example_full_key[accession] = key
+                    short_names[accession] = _attr_str(item.attrs, "qc_short_name") or (
+                        _short_name(key)
+                    )
+                    units[accession] = _attr_str(item.attrs, "unit_accession")
                 if isinstance(item, h5py.Group):
-                    is_group[short] = True
+                    is_group[accession] = True
                 elif isinstance(item, h5py.Dataset):
-                    is_group.setdefault(short, False)
+                    is_group.setdefault(accession, False)
                     length = item.shape[0] if len(item.shape) > 0 else 1
                     if length != 1:
-                        non_single[short] = True
+                        non_single[accession] = True
 
     registry: Dict[str, dict] = {}
-    for short in sorted(example_full_key.keys()):
-        if is_group.get(short, False):
+    for accession in sorted(example_full_key.keys()):
+        if is_group.get(accession, False):
             metric_type = TYPE_DATAFRAME
-        elif non_single.get(short, False):
+        elif non_single.get(accession, False):
             metric_type = TYPE_ARRAY
         else:
             metric_type = TYPE_SINGLE
-        registry[short] = {
+        registry[accession] = {
             "type": metric_type,
-            "example_full_key": example_full_key[short],
-            "dynamic_columns": short in DYNAMIC_COLUMN_METRICS,
+            "example_full_key": example_full_key[accession],
+            "dynamic_columns": accession in DYNAMIC_COLUMN_METRICS,
+            "qc_short_name": short_names[accession],
+            "unit_accession": units[accession],
         }
     return registry
 
@@ -222,7 +274,14 @@ def get_or_update_metric_registry(hdf5_paths: List[str], registry_path: str) -> 
     """
     fresh = build_metric_registry(hdf5_paths)
     fresh.setdefault(
-        "filename", {"type": TYPE_SINGLE, "example_full_key": "", "dynamic_columns": False}
+        "filename",
+        {
+            "type": TYPE_SINGLE,
+            "example_full_key": "",
+            "dynamic_columns": False,
+            "qc_short_name": "filename",
+            "unit_accession": "",
+        },
     )
 
     existing: Dict[str, dict] = {}
@@ -253,10 +312,35 @@ def get_or_update_metric_registry(hdf5_paths: List[str], registry_path: str) -> 
 def metrics_with_flag(
     registry: Dict[str, dict], flag: str, preferred_order: List[str]
 ) -> List[str]:
-    """Return metric short names for which `registry[name][flag]` is truthy,
+    """Return metric accessions for which `registry[accession][flag]` is truthy,
     ordered by `preferred_order` first, then any remaining flagged metrics
     (e.g. user-added ones) alphabetically."""
-    selected = {short for short, entry in registry.items() if entry.get(flag)}
-    ordered = [short for short in preferred_order if short in selected]
+    selected = {acc for acc, entry in registry.items() if entry.get(flag)}
+    ordered = [acc for acc in preferred_order if acc in selected]
     remaining = sorted(selected - set(ordered))
     return ordered + remaining
+
+
+def find_metric(registry: Dict[str, dict], token: str) -> str:
+    """The accession of a metric given by its accession or its `qc_short_name`
+    (e.g. in `-output_column_order`); unknown tokens are returned unchanged."""
+    if token in registry:
+        return token
+    for accession, entry in registry.items():
+        if entry.get("qc_short_name") == token:
+            return accession
+    return token
+
+
+def time_unit_factor(accession: str, entry: Optional[dict], rt_unit: str) -> Optional[float]:
+    """The factor converting a metric given in a unit of time (second or minute,
+    by its `unit_accession`) into `rt_unit` ('sec' or 'min'); None if the
+    metric is not given in a unit of time. The retention time range (MS:4000070)
+    is in seconds, also if written without unit."""
+    unit = (entry or {}).get("unit_accession") or ""
+    if not unit and accession == "MS:4000070":
+        unit = "UO:0000010"
+    seconds = _SECONDS_PER_TIME_UNIT.get(unit)
+    if seconds is None:
+        return None
+    return seconds if rt_unit == "sec" else seconds / 60.0
