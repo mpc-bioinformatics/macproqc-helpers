@@ -1,17 +1,56 @@
+"""
+Convert the per-run HDF5 file of macproqc into an mzQC file.
+
+All entries with a PSI-MS accession become quality metrics. The metadata is taken from the
+HDF5 file instead of fixed values:
+- the root attribute "mzqc_template" (written by `mzqc_to_hdf5`, e.g. for DIAuditor's
+  metrics): the original mzQC metadata (input file, software, CV) is kept
+- otherwise, the input file is described by the "source_file_*" root attributes (the raw
+  file given in the mzML), the CV version by "obo_version" (or the bundled ontology)
+- the "software:*" root attributes (e.g. ThermoRawFileParser, OpenMS, Comet, PIA) and
+  macproqc-helpers itself are added as analysis software
+- "LOCAL:startTime" becomes the input file property MS:1002435 (data processing start time)
+"""
+
 import argparse
 import json
 import os
 import re
 from datetime import datetime
-from typing import Any, Dict, List
+from importlib import resources
+from typing import Any, Dict, List, Optional, Tuple
 
 import h5py
 from mzqc import MZQCFile as qc
+
+from macproqc_helpers.helpers.mzqc_to_hdf5 import MZQC_TEMPLATE_ATTR
+from macproqc_helpers.utils.provenance import (
+    CUSTOM_SOFTWARE_ACCESSION,
+    helpers_software,
+    read_software,
+)
 
 PSI_ACCESSION_REGEX = r"(MS:[A-Z0-9]+).*"  # regular expression for a PSI-MS accession
 ACCESSION_REGEX = (
     r"([A-Z0-9]+:[A-Z0-9]+) ! .+"  # regular expression for an accession ONTOLOGY:ACCESSION
 )
+
+PSI_MS_CV_NAME = "Proteomics Standards Initiative Mass Spectrometry Ontology"
+PSI_MS_RELEASE_URL = "https://github.com/HUPO-PSI/psi-ms-CV/releases/download/v{version}/psi-ms.obo"
+GENERIC_FILE_FORMAT = ("MS:1000560", "mass spectrometer file format")
+SHA1_PROPERTY = ("MS:1000569", "SHA-1")
+START_TIME_PROPERTY = ("MS:1002435", "data processing start time")
+
+# the URIs of the known software (mzQC requires one), others link to their PSI-MS term
+SOFTWARE_URIS = {
+    "Comet": "https://uwpr.github.io/Comet/",
+    "PIA": "https://github.com/medbioinf/pia",
+    "OpenMS": "https://www.openms.de",
+    "ThermoRawFileParser": "https://github.com/compomics/ThermoRawFileParser",
+    "tdf2mzml": "https://github.com/mafreitas/tdf2mzml",
+    "macproqc-helpers": "https://github.com/mpc-bioinformatics/macproqc-helpers",
+}
+TERM_URI = "https://www.ebi.ac.uk/ols4/ontologies/ms/classes?obo_id={accession}"
 
 
 def argparse_setup(subparsers: argparse._SubParsersAction):
@@ -30,8 +69,6 @@ def hdf5_entry_to_mzqc_metric(hdf5_file: h5py.File, key: str) -> qc.QualityMetri
 
     # split the key (i.e. name of table in hdf) to get the basic accession and short name
     split_key = key.split("!")
-
-    print(f"Split key: {split_key} (original key: {key})")
 
     metric_accession = split_key[0].strip()
     # possible attributes: 'qc_description', 'qc_name', 'qc_short_name', 'unit_accession', 'unit_name'
@@ -90,87 +127,161 @@ def table_from_hdf5_group(group: h5py.Group) -> Dict[str, List[Any]]:
     return ret_dict
 
 
-def process_hdf5_to_run_quality(hdf5_path: str, analysis_software: List) -> qc.RunQuality:
-    """Process a single HDF5 file and return a RunQuality object."""
-
-    input_filename = os.path.splitext(os.path.basename(hdf5_path))[0]
-    fileFormat = qc.CvParameter(accession="MS:1000563", name="Thermo RAW format")
-
-    input_file_start_time_epoch = 0
+def read_quality_metrics(hdf5_file: h5py.File) -> Tuple[List[qc.QualityMetric], float]:
+    """The quality metrics (all PSI-MS accessions) and the start time (epoch, -1 if unknown)."""
+    start_time_epoch = -1.0
     quality_metrics = []
-    with h5py.File(hdf5_path, "r") as hdf5_file:
-        # go through the entries in the hdf5 file and get all the metrics
-        for key in hdf5_file.keys():
-            if re.fullmatch(PSI_ACCESSION_REGEX, key):
-                # only try to parse PSI-MS accessions
-                qm = hdf5_entry_to_mzqc_metric(hdf5_file, key)
+    for key in hdf5_file.keys():
+        if re.fullmatch(PSI_ACCESSION_REGEX, key):
+            # only try to parse PSI-MS accessions
+            qm = hdf5_entry_to_mzqc_metric(hdf5_file, key)
 
-                # only use "valid" metrics for now
-                if qm.accession.startswith("MS"):
-                    quality_metrics.append(qm)
-            elif str(key).startswith("LOCAL:startTime"):
-                # get start time of raw file creation (in timestamp)
-                input_file_start_time_epoch = hdf5_file[key][0]
+            # only use "valid" metrics for now
+            if qm.accession.startswith("MS"):
+                quality_metrics.append(qm)
+        elif str(key).startswith("LOCAL:startTime"):
+            # get start time of raw file creation (in timestamp)
+            start_time_epoch = float(hdf5_file[key][0])
+    return quality_metrics, start_time_epoch
+
+
+def start_time_property(start_time_epoch: float) -> Optional[qc.CvParameter]:
+    """The start time of the run as input file property (None, if unknown)."""
+    if start_time_epoch <= 0:
+        return None
+    readable_time = datetime.fromtimestamp(start_time_epoch).strftime("%Y-%m-%d %H:%M:%S")
+    return qc.CvParameter(
+        accession=START_TIME_PROPERTY[0], name=START_TIME_PROPERTY[1], value=readable_time
+    )
+
+
+def analysis_software(software: Dict[str, str]) -> qc.AnalysisSoftware:
+    """
+    A software entry (see `utils/provenance.py`) as mzQC analysis software. Software without
+    an own PSI-MS term is given as "custom unreleased software tool" with its name as value.
+    """
+    accession = software["accession"]
+    name = software["name"]
+    uri = SOFTWARE_URIS.get(name, TERM_URI.format(accession=accession))
+    if accession == CUSTOM_SOFTWARE_ACCESSION:
+        return qc.AnalysisSoftware(
+            accession=accession,
+            name="custom unreleased software tool",
+            value=name,
+            version=software["version"],
+            uri=uri,
+        )
+    return qc.AnalysisSoftware(accession=accession, name=name, version=software["version"], uri=uri)
+
+
+def _software_key(software: qc.AnalysisSoftware) -> Tuple[str, str, str, str]:
+    return (software.accession, software.name, str(software.value or ""), software.version)
+
+
+def input_file_from_attributes(hdf5_file: h5py.File, hdf5_path: str) -> qc.InputFile:
+    """The input file, described by the "source_file_*" root attributes (if available)."""
+    attrs = hdf5_file.attrs
+    name = attrs.get("source_file_name") or os.path.splitext(os.path.basename(hdf5_path))[0]
+    if attrs.get("source_file_format_accession"):
+        file_format = qc.CvParameter(
+            accession=attrs["source_file_format_accession"],
+            name=attrs.get("source_file_format_name", ""),
+        )
+    else:
+        file_format = qc.CvParameter(accession=GENERIC_FILE_FORMAT[0], name=GENERIC_FILE_FORMAT[1])
 
     file_properties = []
-    if input_file_start_time_epoch > 0:
-        readable_time = datetime.fromtimestamp(input_file_start_time_epoch).strftime(
-            "%Y-%m-%d %H:%M:%S"
-        )
+    if attrs.get("source_file_sha1"):
         file_properties.append(
             qc.CvParameter(
-                accession="MS:1002435",
-                name="data processing start time",
-                value=readable_time,
+                accession=SHA1_PROPERTY[0], name=SHA1_PROPERTY[1], value=attrs["source_file_sha1"]
             )
         )
-    # here we could add more information about the files, if we had it
-
-    input_file_raw = qc.InputFile(
-        name=input_filename,
-        location="",
-        fileFormat=fileFormat,
+    # the location is required by mzQC: the one from the mzML, else (at least) the name
+    location = attrs.get("source_file_location") or name
+    return qc.InputFile(
+        name=str(name),
+        location=str(location),
+        fileFormat=file_format,
         fileProperties=file_properties,
     )
 
-    meta = qc.MetaDataParameters(inputFiles=[input_file_raw], analysisSoftware=analysis_software)
-    return qc.RunQuality(metadata=meta, qualityMetrics=quality_metrics)
+
+def bundled_obo_version() -> str:
+    """The data-version of the PSI-MS ontology bundled with this package (header only)."""
+    bundled = resources.files("macproqc_helpers").joinpath("data", "psi-ms.obo")
+    with bundled.open("r") as obo:
+        for line in obo:
+            if line.startswith("data-version:"):
+                return line.split(":", 1)[1].strip()
+            if line.startswith("["):  # end of the header
+                break
+    return ""
+
+
+def build_mzqc(hdf5_path: str) -> qc.MzQcFile:
+    """Create the mzQC file (one run) for the metrics and metadata of an HDF5 file."""
+    with h5py.File(hdf5_path, "r") as hdf5_file:
+        quality_metrics, start_time_epoch = read_quality_metrics(hdf5_file)
+        software = read_software(hdf5_file) + [helpers_software()]
+        template = hdf5_file.attrs.get(MZQC_TEMPLATE_ATTR)
+
+        if template:
+            # keep the metadata of the original mzQC file (e.g. from DIAuditor)
+            mzqc = qc.JsonSerialisable.from_json(str(template))
+            run = mzqc.runQualities[0]
+        else:
+            obo_version = str(hdf5_file.attrs.get("obo_version") or bundled_obo_version())
+            run = qc.RunQuality(
+                metadata=qc.MetaDataParameters(
+                    # the run's label (required by mzQC) is the name of the HDF5 (the sample)
+                    label=os.path.splitext(os.path.basename(hdf5_path))[0],
+                    inputFiles=[input_file_from_attributes(hdf5_file, hdf5_path)],
+                    analysisSoftware=[],
+                ),
+                qualityMetrics=[],
+            )
+            mzqc = qc.MzQcFile(
+                version="1.0.0",
+                runQualities=[run],
+                setQualities=[],
+                controlledVocabularies=[
+                    qc.ControlledVocabulary(
+                        name=PSI_MS_CV_NAME,
+                        version=obo_version,
+                        uri=PSI_MS_RELEASE_URL.format(version=obo_version),
+                    )
+                ],
+            )
+
+    meta = run.metadata
+
+    # the start time as property of the (first) input file, if not yet given
+    start_time = start_time_property(start_time_epoch)
+    if start_time is not None and meta.inputFiles:
+        input_file = meta.inputFiles[0]
+        properties = list(input_file.fileProperties or [])
+        if not any(p.accession == start_time.accession for p in properties):
+            input_file.fileProperties = properties + [start_time]
+
+    # all software used for the metrics (without duplicates)
+    all_software = list(meta.analysisSoftware or [])
+    known = {_software_key(s) for s in all_software}
+    for entry in software:
+        mzqc_software = analysis_software(entry)
+        if _software_key(mzqc_software) not in known:
+            known.add(_software_key(mzqc_software))
+            all_software.append(mzqc_software)
+    meta.analysisSoftware = all_software
+
+    run.qualityMetrics = quality_metrics
+    mzqc.creationDate = datetime.now().replace(microsecond=0)
+    return mzqc
 
 
 def convert(args: argparse.Namespace) -> None:
-    comet_version = "v2024.01.0"
-
-    # we could add information about our search engine
-    comet_mzqc = qc.AnalysisSoftware(
-        accession="MS:1002251",
-        name="Comet",
-        description="Comet open-source sequence search engine developed at the University of Washington.",
-        version=comet_version,
-        uri="https://uwpr.github.io/Comet/",
-    )
-
-    cv_ms = qc.ControlledVocabulary(
-        name="Proteomics Standards Initiative Mass Spectrometry Ontology",
-        version="4.1.197",
-        uri="https://github.com/HUPO-PSI/psi-ms-CV/blob/master/psi-ms.obo",
-    )
-
-    # TODO: and should add information about the feature detection as well
-    # anso_nb = qc.AnalysisSoftware(version="0.1.2.3", uri="file:///mylocal/jupyter/host")
-
-    # TODO: and about macproqc itself
-    # anso_nb = qc.AnalysisSoftware(version="0.1.2.3", uri="file:///mylocal/jupyter/host")
-
     # create one mzQC file per HDF5 file
-    rq = process_hdf5_to_run_quality(args.hdf5, [comet_mzqc])
-
-    mzqc = qc.MzQcFile(
-        version="1.0.0",
-        creationDate=datetime.now().isoformat(),
-        runQualities=[rq],
-        setQualities=[],
-        controlledVocabularies=[cv_ms],
-    )
+    mzqc = build_mzqc(args.hdf5)
 
     with open(args.mzqc_out, "w") as mzqc_file:
         mzqc_file.write(json.dumps(json.loads(qc.JsonSerialisable.to_json(mzqc)), indent=2))
