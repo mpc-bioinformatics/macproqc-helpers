@@ -19,8 +19,9 @@ def add_entry_to_hdf5(
     value_type: str,
     unit_accession: Optional[str] = None,
     unit_name: Optional[str] = None,
+    comment: Optional[str] = None,
 ) -> None:
-    """Adds a single value entry into the hdf5 file"""
+    """Adds a single value entry into the hdf5 file (the comment is only written, if given)"""
 
     key = (
         f"{qc_acc} ! {qc_short_name}"  # like in OBO for terms, the key is "ACCESSION ! SHORT_NAME"
@@ -40,6 +41,8 @@ def add_entry_to_hdf5(
     f[key].attrs["qc_description"] = qc_description
     f[key].attrs["unit_accession"] = unit_accession
     f[key].attrs["unit_name"] = unit_name
+    if comment:
+        f[key].attrs["comment"] = comment
 
 
 def add_table_to_hdf5(
@@ -51,8 +54,9 @@ def add_table_to_hdf5(
     column_names: List[str],
     column_data: Sequence[Union[Sequence[Any], np.ndarray]],
     column_types: List[str],
+    comment: Optional[str] = None,
 ):
-    """Adds a table with an arbitrary number of columns to the HDF5 file."""
+    """Adds a table with an arbitrary number of columns to the HDF5 file (comment only if given)."""
 
     key = (
         f"{qc_acc} ! {qc_short_name}"  # like in OBO for terms, the key is "ACCESSION ! SHORT_NAME"
@@ -63,6 +67,8 @@ def add_table_to_hdf5(
     table_group.attrs["qc_name"] = qc_name
     table_group.attrs["qc_description"] = qc_description
     table_group.attrs["column_order"] = "|".join(column_names)
+    if comment:
+        table_group.attrs["comment"] = comment
 
     for n, d, t in zip(column_names, column_data, column_types):
         if t in ("str", h5py.string_dtype()):
