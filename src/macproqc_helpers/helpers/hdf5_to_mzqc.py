@@ -197,11 +197,10 @@ def input_file_from_attributes(hdf5_file: h5py.File, hdf5_path: str) -> qc.Input
                 accession=SHA1_PROPERTY[0], name=SHA1_PROPERTY[1], value=attrs["source_file_sha1"]
             )
         )
-    # the location is required by mzQC: the one from the mzML, else (at least) the name
-    location = attrs.get("source_file_location") or name
+    # the location is required by mzQC, but the original path of the file is not known
     return qc.InputFile(
         name=str(name),
-        location=str(location),
+        location=str(name),
         fileFormat=file_format,
         fileProperties=file_properties,
     )
