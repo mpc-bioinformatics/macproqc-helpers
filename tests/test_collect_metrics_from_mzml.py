@@ -6,6 +6,7 @@ import pyopenms
 import pytest
 
 from macproqc_helpers.helpers import collect_metrics_from_mzml
+from macproqc_helpers.utils.provenance import read_software
 
 REPORT_UP_TO_CHARGE = 3
 BASE_PEAK_TIC_UP_TO = 10  # minutes
@@ -198,3 +199,143 @@ def test_falls_back_to_full_load_for_unindexed_mzml(small_mzml, tmp_path):
 
     with _run_collect(str(unindexed_path), tmp_path) as out:
         assert int(out["MS:4000059 ! nr_MS1"][0]) == 6
+
+
+# the metrics collected for DIA data (see the DIA metrics of macproqc)
+DIA_ACCESSIONS = [
+    "LOCAL:startTime",
+    "MS:4000029",
+    "MS:4000030",
+    "MS:4000202",
+    "MS:4000203",
+    "MS:4000204",
+    "MS:4000205",
+    "MS:4000211",
+    "MS:4000212",
+]
+
+
+def _accessions(out):
+    return sorted(key.split(" ! ")[0] for key in out.keys())
+
+
+def _datasets(out):
+    values = {}
+    out.visititems(
+        lambda name, obj: values.update({name: obj[()]}) if isinstance(obj, h5py.Dataset) else None
+    )
+    return values
+
+
+def test_all_metrics_are_written_by_default(small_mzml, tmp_path):
+    mzml_path, _exp = small_mzml
+
+    with _run_collect(mzml_path, tmp_path) as out:
+        assert _accessions(out) == sorted(collect_metrics_from_mzml.MZML_METRIC_ACCESSIONS)
+
+
+def test_only_the_selected_metrics_are_written(small_mzml, tmp_path):
+    mzml_path, _exp = small_mzml
+
+    (tmp_path / "all").mkdir()
+    (tmp_path / "dia").mkdir()
+    with _run_collect(mzml_path, tmp_path / "all") as out:
+        all_values = _datasets(out)
+    with _run_collect(mzml_path, tmp_path / "dia", accessions=DIA_ACCESSIONS) as out:
+        assert _accessions(out) == sorted(DIA_ACCESSIONS)
+        # the same values as in a complete run
+        for name, value in _datasets(out).items():
+            np.testing.assert_array_equal(value, all_values[name], err_msg=name)
+
+
+def test_precursors_are_only_needed_for_the_precursor_charges(tmp_path):
+    # a DIA-like MS2 spectrum without a (single) precursor
+    exp = pyopenms.MSExperiment()
+    exp.addSpectrum(_make_spectrum(0.0, 1, [400.0, 500.0], [10.0, 20.0]))
+    ms2 = _make_spectrum(1.0, 2, [200.0, 300.0], [5.0, 6.0], precursor_mz=450.0, precursor_charge=2)
+    ms2.setPrecursors([])
+    exp.addSpectrum(ms2)
+    exp.addSpectrum(_make_spectrum(2.0, 1, [410.0, 510.0], [30.0, 40.0]))
+    path = tmp_path / "no_precursor.mzML"
+    pyopenms.MzMLFile().store(str(path), exp)
+
+    with pytest.raises(Exception, match="Unexpected number of precursors"):
+        _run_collect(str(path), tmp_path, accessions=["MS:4000063"])
+
+    with _run_collect(str(path), tmp_path, accessions=DIA_ACCESSIONS) as out:
+        assert out["MS:4000030 ! accumulated_MS2_TIC"][0] == pytest.approx(11.0)
+
+
+def test_unknown_accessions_raise():
+    with pytest.raises(argparse.ArgumentTypeError, match="MS:9999999"):
+        collect_metrics_from_mzml._parse_accessions("MS:4000029,MS:9999999")
+    assert collect_metrics_from_mzml._parse_accessions(" MS:4000029, LOCAL:startTime ") == [
+        "MS:4000029",
+        "LOCAL:startTime",
+    ]
+
+
+MZML_HEADER = b"""<?xml version="1.0" encoding="utf-8"?>
+<mzML xmlns="http://psi.hupo.org/ms/mzml" version="1.1.0">
+  <fileDescription>
+    <sourceFileList count="1">
+      <sourceFile id="RAW1" name="my_run" location="file:///data/my_run.raw">
+        <cvParam cvRef="MS" accession="MS:1000768" value="" name="Thermo nativeID format" />
+        <cvParam cvRef="MS" accession="MS:1000563" value="" name="Thermo RAW format" />
+        <cvParam cvRef="MS" accession="MS:1000569" value="abc123" name="SHA-1" />
+      </sourceFile>
+    </sourceFileList>
+  </fileDescription>
+  <softwareList count="4">
+    <software id="ThermoRawFileParser" version="1.4.5">
+      <cvParam cvRef="MS" accession="MS:1003145" name="ThermoRawFileParser" />
+    </software>
+    <software id="my_converter" version="0.1">
+      <userParam name="my converter" />
+    </software>
+    <software id="other_tool" version="2.0">
+      <cvParam cvRef="MS" accession="MS:1000799" value="other tool" name="custom unreleased software tool" />
+    </software>
+    <software id="so_default" version="">
+      <cvParam cvRef="MS" accession="MS:1000799" value="" name="custom unreleased software tool" />
+    </software>
+  </softwareList>
+  <run id="run1">
+    <spectrumList count="0" />
+  </run>
+</mzML>
+"""
+
+
+def test_mzml_header_is_read(tmp_path):
+    path = tmp_path / "header.mzML"
+    path.write_bytes(MZML_HEADER)
+
+    source_file, software = collect_metrics_from_mzml.read_mzml_header(str(path))
+
+    assert source_file == {
+        "name": "my_run",
+        "location": "file:///data/my_run.raw",
+        "format_accession": "MS:1000563",
+        "format_name": "Thermo RAW format",
+        "sha1": "abc123",
+    }
+    assert software == [
+        {"accession": "MS:1003145", "name": "ThermoRawFileParser", "version": "1.4.5"},
+        # without own CV term: custom unreleased software tool, named by the value or id
+        {"accession": "MS:1000799", "name": "my_converter", "version": "0.1"},
+        {"accession": "MS:1000799", "name": "other tool", "version": "2.0"},
+        # the entry without version (as written by pyOpenMS) is skipped
+    ]
+
+
+def test_provenance_is_stored(small_mzml, tmp_path):
+    mzml_path, _exp = small_mzml
+
+    with _run_collect(mzml_path, tmp_path, accessions=["MS:4000029"]) as out:
+        software = {s["name"]: s for s in read_software(out)}
+        assert software["OpenMS"] == {
+            "accession": "MS:1003430",
+            "name": "OpenMS",
+            "version": pyopenms.VersionInfo.getVersion(),
+        }
