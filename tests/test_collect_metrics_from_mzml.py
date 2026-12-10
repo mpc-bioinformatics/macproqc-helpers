@@ -315,7 +315,6 @@ def test_mzml_header_is_read(tmp_path):
 
     assert source_file == {
         "name": "my_run",
-        "location": "file:///data/my_run.raw",
         "format_accession": "MS:1000563",
         "format_name": "Thermo RAW format",
         "sha1": "abc123",

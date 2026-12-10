@@ -146,7 +146,6 @@ def _dda_like_hdf5(path: Path, with_attributes: bool) -> Path:
         f.create_dataset("LOCAL:startTime ! startTime", data=[-1.0])
         if with_attributes:
             f.attrs["source_file_name"] = "my_raw_file"
-            f.attrs["source_file_location"] = "file:///data/my_raw_file.d"
             f.attrs["source_file_format_accession"] = "MS:1002817"
             f.attrs["source_file_format_name"] = "Bruker TDF format"
             f.attrs["source_file_sha1"] = "abc123"
@@ -163,7 +162,7 @@ def test_dda_metadata_from_the_root_attributes(tmp_path):
     assert run["metadata"]["label"] == "run"
     input_file = run["metadata"]["inputFiles"][0]
     assert input_file["name"] == "my_raw_file"
-    assert input_file["location"] == "file:///data/my_raw_file.d"
+    assert input_file["location"] == "my_raw_file"
     assert input_file["fileFormat"] == {"accession": "MS:1002817", "name": "Bruker TDF format"}
     # the SHA-1, but no start time (unknown: -1)
     assert [p["accession"] for p in input_file["fileProperties"]] == ["MS:1000569"]

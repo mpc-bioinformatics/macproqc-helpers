@@ -117,9 +117,10 @@ def _cv_params(element: ET.Element) -> List[Tuple[str, str, str]]:
 
 def read_mzml_header(path: str) -> Tuple[Dict[str, str], List[Dict[str, str]]]:
     """
-    Read the source file (the first <sourceFile>: name, location, file format, SHA-1) and the
-    software (<softwareList>) from the header of an mzML file. Only the header is parsed (up to
-    <run>).
+    Read the source file (the first <sourceFile>: name, file format, SHA-1) and the software
+    (<softwareList>) from the header of an mzML file. Only the header is parsed (up to <run>).
+    The location of the source file is not used: it is the (temporary) path of the conversion,
+    which also would make the HDF5 files differ between machines.
     """
     source_file: Dict[str, str] = {}
     software: List[Dict[str, str]] = []
@@ -135,8 +136,6 @@ def read_mzml_header(path: str) -> Tuple[Dict[str, str], List[Dict[str, str]]]:
 
             if tag == "sourceFile" and not source_file:
                 source_file["name"] = element.get("name", "")
-                if element.get("location"):
-                    source_file["location"] = element.get("location", "")
                 for accession, name, value in _cv_params(element):
                     if accession == SHA1_ACCESSION:
                         source_file["sha1"] = value
