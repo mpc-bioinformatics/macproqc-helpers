@@ -11,6 +11,11 @@ current one downloaded from GitHub (if offline: the copy bundled with this packa
 HDF5 key suffix, also used by the visualization) is its sanitised ontology name. Names that
 are used by several terms in the ontology (e.g. MS:4000194 and MS:4000196) get the accession
 number appended, as the visualization identifies metrics by their short name only.
+
+Fallbacks do not go unnoticed: if the bundled ontology was used, or a metric or table column
+is not in the ontology (and named as in the mzQC file, or by its accession), this is written
+into a "comment" attribute of the affected entry and of the file root (and logged as warning).
+Without any fallback, there is no "comment" attribute.
 """
 
 import argparse
@@ -90,15 +95,57 @@ def _array_type(values: List[Any]) -> Optional[str]:
     return None
 
 
-def _column_name(key: str, ontology: Ontology) -> str:
-    """The HDF5 column name "ACCESSION ! name" for an mzQC table column."""
-    return f"{key} ! {ontology.name(key) or key}"
+def _ontology_label(ontology: Ontology) -> str:
+    """The used ontology, for the fallback comments."""
+    return f"PSI-MS ontology (version {ontology.version}, {ontology.source})"
+
+
+def _metric_name(metric: qc.QualityMetric, ontology: Ontology) -> Tuple[str, Optional[str]]:
+    """
+    The name of a metric: from the ontology, or else as given in the mzQC file. Also returns
+    a comment on the fallback, if the metric is not in the ontology (None otherwise).
+    """
+    name = ontology.name(metric.accession)
+    if name:
+        return name, None
+
+    name = (metric.name or "").strip()
+    fallback = (
+        "the name of the mzQC file is used"
+        if name
+        else "the mzQC file gives no name either, the accession is used as short name"
+    )
+    return name, f"{metric.accession} is not in the {_ontology_label(ontology)}: {fallback}."
+
+
+def _column_names(keys: List[str], ontology: Ontology) -> Tuple[List[str], List[str]]:
+    """
+    The HDF5 column names "ACCESSION ! name" for the columns of an mzQC table, and the
+    accessions of the columns not in the ontology (which are named by their accession).
+    """
+    names = []
+    unknown = []
+    for key in keys:
+        name = ontology.name(key)
+        if not name:
+            unknown.append(key)
+        names.append(f"{key} ! {name or key}")
+    return names, unknown
 
 
 def add_metric_to_hdf5(
-    f: h5py.File, metric: qc.QualityMetric, name: str, short_name: str, ontology: Ontology
-) -> bool:
-    """Write a single mzQC metric into the HDF5 file. Returns False, if it was skipped."""
+    f: h5py.File,
+    metric: qc.QualityMetric,
+    name: str,
+    short_name: str,
+    ontology: Ontology,
+    comment: Optional[str] = None,
+) -> Tuple[bool, List[str]]:
+    """
+    Write a single mzQC metric (with an optional fallback comment) into the HDF5 file.
+    Returns whether it was written (False, if skipped) and, for tables, the accessions of the
+    columns not in the ontology.
+    """
     accession = metric.accession
     description = metric.description or ""
     value = metric.value
@@ -109,24 +156,36 @@ def add_metric_to_hdf5(
         column_types = [_array_type(d) for d in column_data]
         if any(t is None for t in column_types):
             logger.warning("Skipping table '%s': unsupported column values.", accession)
-            return False
+            return False, []
+
+        column_names, unknown_columns = _column_names(columns, ontology)
+        comments = [comment] if comment else []
+        if unknown_columns:
+            column_comment = (
+                f"Columns not in the {_ontology_label(ontology)}, named by their accession: "
+                f"{', '.join(unknown_columns)}."
+            )
+            logger.warning("Table %s: %s", accession, column_comment)
+            comments.append(column_comment)
+
         mzhdf5.add_table_to_hdf5(
             f=f,
             qc_acc=accession,
             qc_short_name=short_name,
             qc_name=name,
             qc_description=description,
-            column_names=[_column_name(c, ontology) for c in columns],
+            column_names=column_names,
             column_data=column_data,
             column_types=[t for t in column_types if t is not None],
+            comment="\n".join(comments) or None,
         )
-        return True
+        return True, unknown_columns
 
     values = value if isinstance(value, list) else [value]
     value_type = _array_type(values) if value is not None else None
     if value_type is None:
         logger.warning("Skipping metric '%s': unsupported value '%s'.", accession, value)
-        return False
+        return False, []
 
     unit_accession, unit_name = _unit(metric)
     mzhdf5.add_entry_to_hdf5(
@@ -140,14 +199,22 @@ def add_metric_to_hdf5(
         value_type=value_type,
         unit_accession=unit_accession,
         unit_name=unit_name,
+        comment=comment,
     )
-    return True
+    return True, []
 
 
 def add_metadata_to_hdf5(
-    f: h5py.File, mzqc: qc.MzQcFile, run: qc.RunQuality, ontology: Ontology
+    f: h5py.File,
+    mzqc: qc.MzQcFile,
+    run: qc.RunQuality,
+    ontology: Ontology,
+    notes: Optional[List[str]] = None,
 ) -> None:
-    """Store the run metadata of the mzQC file as root attributes of the HDF5 file."""
+    """
+    Store the run metadata of the mzQC file as root attributes of the HDF5 file, and the
+    notes on fallbacks (if any) as root "comment".
+    """
     attrs: Dict[str, str] = {
         "mzqc_creation_date": str(mzqc.creationDate or ""),
         "obo_version": ontology.version,
@@ -174,6 +241,9 @@ def add_metadata_to_hdf5(
     if mzqc.controlledVocabularies:
         attrs["mzqc_cv_version"] = mzqc.controlledVocabularies[0].version or ""
 
+    if notes:
+        attrs["comment"] = "\n".join(notes)
+
     for k, v in attrs.items():
         f.attrs[k] = v
 
@@ -199,13 +269,39 @@ def convert(args: argparse.Namespace) -> None:
     ontology = load_psi_ms_ontology(getattr(args, "obo", None))
     ambiguous_names = ontology.ambiguous_names()
 
+    # accessions of the metrics and table columns not in the ontology (named without it)
+    name_fallbacks: List[str] = []
+    column_fallbacks: List[str] = []
+
     with h5py.File(args.out_hdf5, "w") as out_h5:
         used_short_names: set = set()
         for metric in run.qualityMetrics:
             # prefer the ontology name, fall back to the name given in the mzQC file
-            name = (ontology.name(metric.accession) or metric.name or "").strip()
+            name, comment = _metric_name(metric, ontology)
             short_name = _short_name(metric.accession, name, ambiguous_names, used_short_names)
-            if add_metric_to_hdf5(out_h5, metric, name, short_name, ontology):
-                used_short_names.add(short_name)
+            written, unknown_columns = add_metric_to_hdf5(
+                out_h5, metric, name, short_name, ontology, comment
+            )
+            if not written:
+                continue
+            used_short_names.add(short_name)
+            if comment:
+                logger.warning(comment)
+                name_fallbacks.append(metric.accession)
+            if unknown_columns:
+                column_fallbacks.append(f"{metric.accession} ({', '.join(unknown_columns)})")
 
-        add_metadata_to_hdf5(out_h5, mzqc, run, ontology)
+        # summary of all fallbacks at the root, so they are noticed without looking at every entry
+        notes = [ontology.fallback] if ontology.fallback else []
+        if name_fallbacks:
+            notes.append(
+                f"Metrics not in the {_ontology_label(ontology)}, named as in the mzQC file: "
+                f"{', '.join(name_fallbacks)}."
+            )
+        if column_fallbacks:
+            notes.append(
+                f"Table columns not in the {_ontology_label(ontology)}, named by their "
+                f"accession: {'; '.join(column_fallbacks)}."
+            )
+
+        add_metadata_to_hdf5(out_h5, mzqc, run, ontology, notes)

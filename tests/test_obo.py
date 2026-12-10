@@ -69,6 +69,7 @@ def test_given_obo_is_preferred(monkeypatch, tmp_path):
 
     assert ontology.version == "1.0.0"
     assert ontology.source == str(local)
+    assert ontology.fallback is None
 
 
 def test_download_without_given_obo(monkeypatch):
@@ -78,6 +79,7 @@ def test_download_without_given_obo(monkeypatch):
 
     assert ontology.version == "9.9.9"
     assert ontology.source == obo.PSI_MS_OBO_URL
+    assert ontology.fallback is None
 
 
 def test_missing_given_obo_raises(monkeypatch, tmp_path):
@@ -90,13 +92,24 @@ def test_missing_given_obo_raises(monkeypatch, tmp_path):
 def test_fallback_to_bundled_when_offline(monkeypatch):
     monkeypatch.setattr(obo, "_download", _fail)
 
-    assert obo.load_psi_ms_ontology().source == "bundled:psi-ms.obo"
+    ontology = obo.load_psi_ms_ontology()
+
+    assert ontology.source == "bundled:psi-ms.obo"
+    # the reason for the fallback is kept (written into the HDF5 files by mzqc-to-hdf5)
+    fallback = ontology.fallback
+    assert fallback is not None
+    assert obo.PSI_MS_OBO_URL in fallback
+    assert "offline (test)" in fallback
+    assert f"bundled copy (version {ontology.version})" in fallback
 
 
 def test_fallback_on_empty_download(monkeypatch):
     monkeypatch.setattr(obo, "_download", lambda url: b"<html>not an ontology</html>")
 
-    assert obo.load_psi_ms_ontology().source == "bundled:psi-ms.obo"
+    ontology = obo.load_psi_ms_ontology()
+
+    assert ontology.source == "bundled:psi-ms.obo"
+    assert obo.PSI_MS_OBO_URL in (ontology.fallback or "")
 
 
 @pytest.fixture

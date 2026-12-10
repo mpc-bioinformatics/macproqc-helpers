@@ -28,6 +28,8 @@ class Ontology:
         self.ontology = ontology
         self.source = source
         self.version: str = ontology.metadata.data_version or ""
+        # why the bundled copy is used instead of the requested ontology (None, if no fallback)
+        self.fallback: Optional[str] = None
 
     def name(self, accession: str) -> Optional[str]:
         """The name of the term with the given accession, or None if unknown."""
@@ -76,5 +78,10 @@ def load_psi_ms_ontology(obo_path: Optional[str] = None, url: str = PSI_MS_OBO_U
             raise ValueError("no terms found")
         return ontology
     except Exception as e:  # any download / parsing problem: use the bundled file
-        logger.warning("Could not load the ontology from %s (%s), using the bundled copy.", url, e)
-        return _read_bundled()
+        bundled = _read_bundled()
+        bundled.fallback = (
+            f"Could not load the ontology from {url} ({e}), "
+            f"the bundled copy (version {bundled.version}) was used instead."
+        )
+        logger.warning(bundled.fallback)
+        return bundled

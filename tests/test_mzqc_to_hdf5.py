@@ -4,12 +4,13 @@ Tests for `mzqc-to-hdf5`, using the real DIAuditor (OpenMS) output of a small Th
 
 The ontology download is disabled for all tests (the bundled PSI-MS OBO is used instead),
 so the tests do not depend on network access. The DIAuditor output contains neither table
-values nor unknown accessions, so the table conversion and the short-name fallback for
-unknown accessions are not covered here.
+values nor unknown accessions: these are added to a modified copy of the fixture to test
+the table conversion and the name fallbacks (and their "comment" attributes).
 """
 
 import argparse
 import json
+from importlib import resources
 from pathlib import Path
 
 import h5py
@@ -147,6 +148,22 @@ def test_metadata(hdf5):
     # the ontology used for the names (here: the bundled one, as the download is disabled)
     assert hdf5.attrs["obo_source"] == "bundled:psi-ms.obo"
     assert hdf5.attrs["obo_version"]
+    # the fallback to the bundled ontology is noted at the root
+    assert "the bundled copy" in hdf5.attrs["comment"]
+    assert obo.PSI_MS_OBO_URL in hdf5.attrs["comment"]
+    # all metrics of the DIAuditor output are in the ontology: no fallback comments on them
+    assert not [key for key in hdf5.keys() if "comment" in hdf5[key].attrs]
+
+
+def test_no_comment_without_fallback(monkeypatch, tmp_path):
+    # a successful "download" (of the bundled ontology): no fallback at all
+    bundled = resources.files("macproqc_helpers").joinpath("data", "psi-ms.obo").read_bytes()
+    monkeypatch.setattr(obo, "_download", lambda url: bundled)
+
+    with h5py.File(_convert(FIXTURE, tmp_path), "r") as f:
+        assert f.attrs["obo_source"] == obo.PSI_MS_OBO_URL
+        assert "comment" not in f.attrs
+        assert not [key for key in f.keys() if "comment" in f[key].attrs]
 
 
 def test_round_trip(tmp_path):
@@ -191,3 +208,61 @@ def test_duplicate_metrics_raise(tmp_path):
     path = _modified_fixture(tmp_path, duplicate_metric)
     with pytest.raises(ValueError, match="duplicate metrics"):
         _convert(path, tmp_path)
+
+
+def test_unknown_metric_name_fallback(tmp_path):
+    def add_unknown_metrics(runs):
+        metrics = runs[0]["qualityMetrics"]
+        metrics.append({"accession": "MS:9999999", "name": "my test metric", "value": 42})
+        metrics.append({"accession": "MS:9999998", "name": "", "value": 7})
+
+    path = _modified_fixture(tmp_path, add_unknown_metrics)
+    with h5py.File(_convert(path, tmp_path), "r") as f:
+        # not in the ontology: named as in the mzQC file
+        entry = f["MS:9999999 ! my_test_metric"]
+        assert entry[:].tolist() == [42]
+        assert entry.attrs["qc_name"] == "my test metric"
+        assert "MS:9999999 is not in the PSI-MS ontology" in entry.attrs["comment"]
+        assert "the name of the mzQC file is used" in entry.attrs["comment"]
+
+        # without a name in the mzQC file either: the accession is used as short name
+        entry = f["MS:9999998 ! MS_9999998"]
+        assert entry[:].tolist() == [7]
+        assert "the accession is used as short name" in entry.attrs["comment"]
+
+        # both are summarised at the root (after the note on the bundled ontology)
+        root_comment = f.attrs["comment"].splitlines()
+        assert "the bundled copy" in root_comment[0]
+        assert root_comment[1].startswith("Metrics not in the PSI-MS ontology")
+        assert root_comment[1].endswith("named as in the mzQC file: MS:9999999, MS:9999998.")
+
+        # the known metrics have no comment
+        assert "comment" not in f["MS:4000059 ! number_of_MS1_spectra"].attrs
+
+
+def test_table_column_fallback(tmp_path):
+    def add_table(runs):
+        runs[0]["qualityMetrics"].append(
+            {
+                "accession": "MS:4000063",
+                "name": "MS2 known precursor charges fractions",
+                "value": {"MS:1000041": [2, 3], "XX:0000001": [0.75, 0.25]},
+            }
+        )
+
+    path = _modified_fixture(tmp_path, add_table)
+    with h5py.File(_convert(path, tmp_path), "r") as f:
+        table = f["MS:4000063 ! MS2_known_precursor_charges_fractions"]
+        assert isinstance(table, h5py.Group)
+        # the unknown column is named by its accession
+        assert table.attrs["column_order"] == "MS:1000041 ! charge state|XX:0000001 ! XX:0000001"
+        assert table["MS:1000041 ! charge state"][:].tolist() == [2, 3]
+        np.testing.assert_allclose(table["XX:0000001 ! XX:0000001"][:], [0.75, 0.25])
+
+        assert "named by their accession: XX:0000001." in table.attrs["comment"]
+        assert "MS:1000041" not in table.attrs["comment"]
+        assert (
+            f.attrs["comment"]
+            .splitlines()[-1]
+            .endswith("named by their accession: MS:4000063 (XX:0000001).")
+        )
