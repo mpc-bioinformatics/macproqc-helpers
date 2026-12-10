@@ -6,9 +6,7 @@ Combines multiple mass spectrometry quality control analysis scripts into a unif
 """
 
 import argparse
-import os
 import sys
-from importlib.metadata import PackageNotFoundError, version
 
 from macproqc_helpers.helpers import (
     collect_metrics_from_bruker,
@@ -25,16 +23,12 @@ from macproqc_helpers.helpers import (
     mzqc_to_hdf5,
     visualization,
 )
+from macproqc_helpers.utils.provenance import helpers_version
 
 
 def get_version_string() -> str:
     """Return the package version and the git commit SHA baked into the Docker image."""
-    try:
-        package_version = version("macproqc_helpers")
-    except PackageNotFoundError:
-        package_version = "unknown"
-    git_sha = os.environ.get("MACPROQC_GIT_SHA", "unknown")
-    return f"%(prog)s {package_version} (commit {git_sha})"
+    return f"%(prog)s {helpers_version()}"
 
 
 def create_parser() -> argparse.ArgumentParser:
