@@ -17,8 +17,13 @@ implementation is split across a few sibling modules by concern:
 
 Architecture
 ------------
+- Metrics are identified by their accession (the part of the HDF5 key
+  before "!"), which is the same in the files of all producers (e.g.
+  "MS:4000059 ! nr_MS1" from the DDA metrics extraction and "MS:4000059 !
+  number_of_MS1_spectra" from mzqc-to-hdf5 for DIA). Tables and plots name
+  the metrics by the `qc_short_name` attribute of the HDF5 entries.
 - `build_metric_registry` scans all provided HDF5 files (metadata only, no
-  data is read) to determine, for every metric key, whether it is a single
+  data is read) to determine, for every metric, whether it is a single
   value, an array, or a dataframe (HDF5 group). A metric is classified as
   "array" if it has length != 1 (including 0) in ANY of the provided files
   (this avoids misclassifying a metric as "single" just because one
@@ -48,18 +53,23 @@ Architecture
   orchestrator that reads/derives the small pieces of data it needs (single
   values + the registry), drives `_process_group_metrics`, and calls out to
   the per-figure functions with whatever data they need already fetched.
+- Single and array metrics given in a unit of time (second or minute, by
+  their `unit_accession`) are converted into `-RT_unit` while reading, by the
+  unit given in each file (producers may differ in it).
 - Missing metrics never abort the run: if a metric is missing from a
   specific file, that file is skipped (with a warning) for that particular
-  plot/table row; if a metric is missing from *all* files, an empty
-  placeholder plot (or an all-NaN table column) is produced instead (with a
-  warning), and the script continues.
+  plot/table row; if a metric is missing from *all* files, its figure is not
+  created (or an all-NaN table column is produced instead), with a warning,
+  and the script continues. Only the PCA plots get a placeholder figure
+  stating why no PCA could be computed, and the MS1 map folder (fig13), which
+  the pipeline expects, one if no map could be produced.
 """
 
 import argparse
 import logging
 import os
 import sys
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 import h5py
 import numpy as np
@@ -90,6 +100,7 @@ from macproqc_helpers.helpers.visualization_registry import (
     TYPE_ARRAY,
     TYPE_DATAFRAME,
     TYPE_SINGLE,
+    find_metric,
     get_or_update_metric_registry,
     metrics_with_flag,
 )
@@ -224,17 +235,20 @@ def _run_figure_step(step_name: str, func, *args, **kwargs) -> None:
 
 
 def _assemble_table(
-    metric_order: List[str], columns: Dict[str, pd.DataFrame], n_rows: int
+    metric_order: List[str],
+    columns: Dict[str, pd.DataFrame],
+    n_rows: int,
+    names: Dict[str, str],
 ) -> pd.DataFrame:
     """Concatenate already-built per-metric column-frames into one table, in
     `metric_order` order. A metric with no entry in `columns` (unknown to
     the registry, or its data could not be fetched/assembled) falls back to
-    an all-NaN column, so the table is always fully built."""
+    an all-NaN column (named by `names`), so the table is always fully built."""
     frames = []
     for metric in metric_order:
         frame = columns.get(metric)
         if frame is None:
-            frame = pd.DataFrame({metric: [np.nan] * n_rows})
+            frame = pd.DataFrame({names.get(metric, metric): [np.nan] * n_rows})
         frames.append(frame.reset_index(drop=True))
     return pd.concat(frames, axis=1) if frames else pd.DataFrame(index=range(n_rows))
 
@@ -270,9 +284,9 @@ def _process_group_metrics(
     # uses the raw values unchanged. Only metrics listed here get zero-filled, any
     # other (e.g. time-series) metric keeps its NaN values.
     pca_category_relabel = {
-        "MS2_prec_charge_fraction": ("charge state", "Unknown"),
-        "PSM_charge_fractions": ("charge state", None),
-        "PSM_missed_cleavages_fractions": ("number of missed cleavages", None),
+        "MS:4000063": ("charge state", "Unknown"),  # MS2_prec_charge_fraction
+        "MS:4000209": ("charge state", None),  # PSM_charge_fractions
+        "MS:4000215": ("number of missed cleavages", None),  # PSM_missed_cleavages_fractions
     }
 
     # empty `-spikein_columns` -> keep every column of the spike-in dataframe
@@ -280,11 +294,11 @@ def _process_group_metrics(
 
     standalone_figures = [
         (
-            "MS1_TIC",
+            "MS:4000211",  # MS1_TIC
             lambda data: _run_figure_step("fig04", plot_tic_overlay, data, args, output_path),
         ),
         (
-            "RT_TIC_quantiles",
+            "MS:4000183",  # RT_TIC_quantiles
             lambda data: _run_figure_step(
                 "fig05",
                 plot_quantile_barplot,
@@ -299,7 +313,7 @@ def _process_group_metrics(
             ),
         ),
         (
-            "RT_MS1_quantiles",
+            "MS:4000184",  # RT_MS1_quantiles
             lambda data: _run_figure_step(
                 "fig06",
                 plot_quantile_barplot,
@@ -314,7 +328,7 @@ def _process_group_metrics(
             ),
         ),
         (
-            "RT_MS2_quantiles",
+            "MS:4000185",  # RT_MS2_quantiles
             lambda data: _run_figure_step(
                 "fig07",
                 plot_quantile_barplot,
@@ -329,30 +343,30 @@ def _process_group_metrics(
             ),
         ),
         (
-            "MS2_prec_charge_fraction",
+            "MS:4000063",  # MS2_prec_charge_fraction
             lambda data: _run_figure_step(
                 "fig08",
                 plot_category_fraction_barplot,
                 data,
                 hdf5_file_names,
                 "MS2_prec_charge_fraction",
-                pca_category_relabel["MS2_prec_charge_fraction"][0],
+                pca_category_relabel["MS:4000063"][0],
                 "Charge states of precursors",
                 "fig08_barplot_precursor_charge",
                 args,
                 output_path,
-                replace_zero_with=pca_category_relabel["MS2_prec_charge_fraction"][1],
+                replace_zero_with=pca_category_relabel["MS:4000063"][1],
             ),
         ),
         (
-            "PSM_charge_fractions",
+            "MS:4000209",  # PSM_charge_fractions
             lambda data: _run_figure_step(
                 "fig09",
                 plot_category_fraction_barplot,
                 data,
                 hdf5_file_names,
                 "PSM_charge_fractions",
-                pca_category_relabel["PSM_charge_fractions"][0],
+                pca_category_relabel["MS:4000209"][0],
                 "Charge states of PSMs",
                 "fig09_barplot_PSM_charge",
                 args,
@@ -360,14 +374,14 @@ def _process_group_metrics(
             ),
         ),
         (
-            "PSM_missed_cleavages_fractions",
+            "MS:4000215",  # PSM_missed_cleavages_fractions
             lambda data: _run_figure_step(
                 "fig10",
                 plot_category_fraction_barplot,
                 data,
                 hdf5_file_names,
                 "PSM_missed_cleavages_fractions",
-                pca_category_relabel["PSM_missed_cleavages_fractions"][0],
+                pca_category_relabel["MS:4000215"][0],
                 "Fraction of missed cleavages for PSMs",
                 "fig10_barplot_PSM_missedcleavages",
                 args,
@@ -375,13 +389,13 @@ def _process_group_metrics(
             ),
         ),
         (
-            "pump_pressure",
+            "MS:4000210",  # pump_pressure
             lambda data: _run_figure_step(
                 "fig14", plot_pump_pressure, data, hdf5_file_names, args, output_path
             ),
         ),
         (
-            "filtered_psms_ppm_error_quartiles",
+            "MS:4000206",  # filtered_psms_ppm_error_quartiles
             lambda data: _run_figure_step(
                 "fig15",
                 plot_psm_ppm_error_boxplot,
@@ -393,7 +407,7 @@ def _process_group_metrics(
             ),
         ),
         (
-            "bruker_calibrants",
+            "BRUKER_calibrants",  # bruker_calibrants
             lambda data: _run_figure_step("fig17", plot_bruker_calibrants, data, args, output_path),
         ),
     ]
@@ -409,7 +423,7 @@ def _process_group_metrics(
     needed: Dict[str, dict] = {}
     for metric in list(metric_list) + pca_raw_metrics + pca_all_metrics:
         entry = registry.get(metric)
-        if entry is not None and _is_group_metric(entry) and metric != "MS1_map":
+        if entry is not None and _is_group_metric(entry) and metric != "LOCAL:rtMzIntensityMS1":
             needed.setdefault(metric, entry)
     for metric in figures_by_metric:
         entry = registry.get(metric)
@@ -422,11 +436,14 @@ def _process_group_metrics(
 
     for metric, entry in needed.items():
         metric_type = entry["type"]
+        name = entry.get("qc_short_name") or metric
+        data: Dict[str, Any]
         try:
             if metric_type == TYPE_ARRAY:
-                data = read_array_metric(hdf5_files, entry["example_full_key"])
+                # values given in a unit of time are converted into the requested RT unit
+                data = dict(read_array_metric(hdf5_files, metric, args.RT_unit))
             else:
-                data = read_dataframe_metric(hdf5_files, entry["example_full_key"])
+                data = dict(read_dataframe_metric(hdf5_files, metric))
         except Exception as exc:  # noqa: BLE001 - intentionally broad, see module docstring
             logger.warning("Could not read metric '%s' (%s); treating as missing.", metric, exc)
             data = {}
@@ -435,6 +452,7 @@ def _process_group_metrics(
             try:
                 col_frame = _build_metric_columns(
                     metric,
+                    name,
                     metric_type,
                     data,
                     hdf5_file_names,
@@ -446,7 +464,7 @@ def _process_group_metrics(
                 logger.warning(
                     "Could not assemble metric '%s' (%s); filling with NaN.", metric, exc
                 )
-                col_frame = pd.DataFrame({metric: [np.nan] * len(hdf5_file_names)})
+                col_frame = pd.DataFrame({name: [np.nan] * len(hdf5_file_names)})
             if metric in metric_list:
                 table0_columns[metric] = col_frame
 
@@ -481,6 +499,7 @@ def _process_group_metrics(
                 try:
                     pca_col_frame = _build_metric_columns(
                         metric,
+                        name,
                         metric_type,
                         relabeled_data,
                         hdf5_file_names,
@@ -492,7 +511,7 @@ def _process_group_metrics(
                     logger.warning(
                         "Could not assemble metric '%s' (%s); filling with NaN.", metric, exc
                     )
-                    pca_col_frame = pd.DataFrame({metric: [np.nan] * len(hdf5_file_names)})
+                    pca_col_frame = pd.DataFrame({name: [np.nan] * len(hdf5_file_names)})
 
             if metric in pca_category_relabel:
                 # a category missing in a file that HAS the metric really is 0 (e.g. no
@@ -568,8 +587,11 @@ def visualize(args: argparse.Namespace) -> None:
     args.hdf5_files = hdf5_files
 
     registry = get_or_update_metric_registry(hdf5_files, args.metric_registry_file)
-    single_values = read_single_values(hdf5_files, registry)
+    # single metrics given in a unit of time are converted into the requested RT unit
+    single_values = read_single_values(hdf5_files, registry, args.RT_unit)
     hdf5_file_names = single_values["filename"].tolist()
+    # the names of the metrics (by accession) in tables and plots
+    names = {acc: entry.get("qc_short_name") or acc for acc, entry in registry.items()}
 
     if args.group is None:
         use_group = False
@@ -578,8 +600,8 @@ def visualize(args: argparse.Namespace) -> None:
         use_group = True
         group = np.array(args.group.split(","))
 
-    if "startTime" in single_values.columns:
-        timestamps = np.asarray(single_values["startTime"].values, dtype=float)
+    if "LOCAL:startTime" in single_values.columns:
+        timestamps = np.asarray(single_values["LOCAL:startTime"].values, dtype=float)
         n_missing = int(np.isnan(timestamps).sum())
         if n_missing == len(timestamps):
             logger.warning(
@@ -611,7 +633,13 @@ def visualize(args: argparse.Namespace) -> None:
     if args.output_column_order is None:
         metric_list = metrics_with_flag(registry, "in_summary_table", DEFAULT_SUMMARY_TABLE_METRICS)
     else:
-        metric_list = args.output_column_order.split(",")
+        # accessions or names (qc_short_name) of the metrics (surrounding spaces and empty
+        # entries are ignored, e.g. "filename, nr_MS1,")
+        metric_list = [
+            find_metric(registry, m.strip())
+            for m in args.output_column_order.split(",")
+            if m.strip()
+        ]
 
     pca_raw_metrics = metrics_with_flag(registry, "pca_raw", DEFAULT_PCA_RAW_METRICS)
     pca_all_metrics = metrics_with_flag(
@@ -624,31 +652,35 @@ def visualize(args: argparse.Namespace) -> None:
         "fig01",
         plot_single_value_barplot,
         single_values,
-        ["nr_MS1", "nr_MS2"],
+        ["MS:4000059", "MS:4000060"],  # nr_MS1, nr_MS2
         "Number of MS1 and MS2 spectra",
         "fig01_barplot_MS1_MS2",
         args,
         output_path,
+        labels=names,
     )
     _run_figure_step(
         "fig02",
         plot_single_value_barplot,
         single_values,
-        ["nr_PSMs", "nr_peptides", "nr_protein_groups", "nr_accessions"],
+        # nr_PSMs, nr_peptides, nr_protein_groups, nr_accessions
+        ["MS:1003251", "MS:1003250", "MS:1003327", "MS:4000214"],
         "Number of filtered PSMs, filtered peptides, filtered protein groups and accessions",
         "fig02_barplot_PSMs_peptides_proteins",
         args,
         output_path,
+        labels=names,
     )
     _run_figure_step(
         "fig03",
         plot_single_value_barplot,
         single_values,
-        ["nr_features", "nr_ident_features"],
+        ["MS:4000102", "MS:4000103"],  # nr_features, nr_ident_features
         "Number of features and identified features",
         "fig03_barplot_features",
         args,
         output_path,
+        labels=names,
     )
 
     ##########################################################################################
@@ -661,7 +693,7 @@ def visualize(args: argparse.Namespace) -> None:
             continue
         entry = registry.get(metric)
         if entry is not None and entry["type"] == TYPE_SINGLE:
-            single_columns[metric] = build_single_value_column(metric, single_values)
+            single_columns[metric] = build_single_value_column(metric, single_values, names[metric])
 
     ##########################################################################################
     ### Group (array/dataframe) metrics: read each one exactly once, build every consumer's
@@ -681,7 +713,7 @@ def visualize(args: argparse.Namespace) -> None:
     ##########################################################################################
     ### 00_table_summary
     df_table0 = _assemble_table(
-        metric_list, {**single_columns, **table0_columns}, len(hdf5_file_names)
+        metric_list, {**single_columns, **table0_columns}, len(hdf5_file_names), names
     )
     _write_table(df_table0, output_path, "00_table_summary", args.output_table_type)
 
@@ -693,7 +725,7 @@ def visualize(args: argparse.Namespace) -> None:
     ##########################################################################################
     ### fig11/fig12: PCA (feature tables assembled from the metrics already fetched above)
     df_pl11 = _assemble_table(
-        pca_raw_metrics, {**single_columns, **pca_raw_columns}, len(hdf5_file_names)
+        pca_raw_metrics, {**single_columns, **pca_raw_columns}, len(hdf5_file_names), names
     )
     _run_figure_step(
         "fig11",
@@ -713,7 +745,7 @@ def visualize(args: argparse.Namespace) -> None:
     )
 
     df_pl12 = _assemble_table(
-        pca_all_metrics, {**single_columns, **pca_all_columns}, len(hdf5_file_names)
+        pca_all_metrics, {**single_columns, **pca_all_columns}, len(hdf5_file_names), names
     )
     _run_figure_step(
         "fig12",

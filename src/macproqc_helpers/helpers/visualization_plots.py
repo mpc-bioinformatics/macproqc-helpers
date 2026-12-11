@@ -1,6 +1,6 @@
 """
 Per-figure plotting functions for `visualization.py`, plus the small shared
-helpers they use (empty-placeholder figures, saving figures/tables). Each
+helpers they use (PCA placeholder figures, saving figures/tables). Each
 figure lazily pulls whatever data it needs via `visualization_io`/
 `visualization_tables`. See the `visualization` module docstring for the
 overall architecture.
@@ -66,10 +66,10 @@ def _only_nan(values) -> bool:
 def make_empty_figure(
     message: str, width: int = 1500, height: int = 1000, title: str = "Empty Plot"
 ) -> go.Figure:
-    """Build a placeholder plotly figure with a text annotation, used
-    whenever a metric is missing from all provided files so that a plot file
-    is still produced (with a clear message) instead of the script erroring
-    out."""
+    """Build a placeholder plotly figure with a text annotation, used for the
+    PCA plots when no PCA can be computed (only one sample, or too few
+    features), so that the reason is shown. Figures of metrics missing from
+    all files are not created at all (only a warning is logged)."""
     fig = go.Figure()
     fig.add_annotation(x=0.5, y=0.5, text=message, showarrow=False, font=dict(size=14))
     fig.update_layout(width=width, height=height, title=title)
@@ -109,25 +109,31 @@ def plot_single_value_barplot(
     basename: str,
     args: argparse.Namespace,
     output_path: str,
+    labels: Optional[Dict[str, str]] = None,
 ) -> None:
-    """Grouped barplot of one or more single-value metrics, one group of bars per file (fig01/02/03)."""
+    """Grouped barplot of one or more single-value metrics (`columns` of
+    `single_values`, i.e. accessions), one group of bars per file
+    (fig01/02/03). `labels` gives the names shown in the legend (the
+    `qc_short_name`s). Not created, if none of the metrics is available."""
+    labels = labels or {}
     present = [c for c in columns if c in single_values.columns]
     for c in columns:
         if c not in present:
-            logger.warning("Metric '%s' missing in all files; omitted from '%s'.", c, basename)
+            logger.warning(
+                "Metric '%s' missing in all files; omitted from '%s'.", labels.get(c, c), basename
+            )
 
     if not present:
-        fig = make_empty_figure(
-            f"None of the required metrics ({', '.join(columns)}) are available!", title=title
-        )
-    else:
-        df_long = single_values[["filename"] + present].melt(id_vars=["filename"])
-        fig = px.bar(
-            df_long, x="filename", y="value", color="variable", barmode="group", title=title
-        )
-        fig.update_yaxes(exponentformat="none")
-        fig.update_xaxes(tickangle=-90)
-        _apply_barplot_layout(fig, args)
+        logger.warning("None of the metrics available; figure '%s' skipped.", basename)
+        return
+
+    df_long = (
+        single_values[["filename"] + present].rename(columns=labels).melt(id_vars=["filename"])
+    )
+    fig = px.bar(df_long, x="filename", y="value", color="variable", barmode="group", title=title)
+    fig.update_yaxes(exponentformat="none")
+    fig.update_xaxes(tickangle=-90)
+    _apply_barplot_layout(fig, args)
 
     save_figure(fig, output_path, basename, args)
 
@@ -141,8 +147,7 @@ def plot_tic_overlay(
     title = "TIC overlay"
 
     if not dataframes:
-        fig = make_empty_figure("Metric 'MS1_TIC' not available!", title=title)
-        save_figure(fig, output_path, "fig04_MS1_TIC_overlay", args)
+        logger.warning("fig04: metric 'MS1_TIC' not available; figure skipped.")
         return
 
     frames = []
@@ -188,8 +193,7 @@ def plot_quantile_barplot(
     """fig05/06/07: Barplot of a quantile array metric, per file. `array_values`
     is the already-fetched metric (read once by the caller)."""
     if not array_values:
-        fig = make_empty_figure(f"Metric '{metric}' not available!", title=title)
-        save_figure(fig, output_path, basename, args)
+        logger.warning("%s: metric '%s' not available; figure skipped.", basename, metric)
         return
 
     rows = []
@@ -240,8 +244,7 @@ def plot_category_fraction_barplot(
             frames.append(df)
 
     if not frames:
-        fig = make_empty_figure(f"Metric '{metric}' not available!", title=title)
-        save_figure(fig, output_path, basename, args)
+        logger.warning("%s: metric '%s' not available; figure skipped.", basename, metric)
         return
 
     df_long = pd.concat(frames, ignore_index=True)
@@ -362,23 +365,34 @@ def run_pca_and_plot(
 def plot_ms1_maps(
     hdf5_paths: List[str], registry: Dict[str, dict], args: argparse.Namespace, output_path: str
 ) -> None:
-    """fig13: One ion map (RT vs. m/z, colored by log intensity) per file."""
+    """fig13: One ion map (RT vs. m/z, colored by log intensity) per file. The
+    subfolder is always created and never left empty: if no map is produced
+    (e.g. the metric is missing), it holds a placeholder figure, as the
+    pipeline expects the folder (and empty folders may not be staged out)."""
     subfolder = os.path.join(output_path, "fig13_MS1_map")
     os.makedirs(subfolder, exist_ok=True)
 
-    entry = registry.get("MS1_map")
+    entry = registry.get("LOCAL:rtMzIntensityMS1")  # MS1_map
     produced_any = False
 
     if entry is None:
         logger.warning("Metric 'MS1_map' not available; no ion maps produced.")
+        placeholder_text = "Metric 'MS1_map' not available!"
     else:
         for path in hdf5_paths:
             fname = Path(path).stem
             with _skip_file_on_error("fig13", fname):
                 # MS1_map is a bilinearly-interpolated RT x m/z grid (one row per
                 # populated grid cell, bounded by -ms1_map_rt_bins/-ms1_map_mz_bins)
-                df_map = read_dataframe_metric_single_file(path, entry["example_full_key"])
+                df_map = read_dataframe_metric_single_file(path, "LOCAL:rtMzIntensityMS1")
                 if df_map is None:
+                    continue
+                # an empty map (e.g. a run without MS1 spectra) is no map
+                if df_map.empty:
+                    logger.warning(
+                        "fig13: metric 'MS1_map' is empty in file '%s'; no ion map produced.",
+                        fname,
+                    )
                     continue
 
                 df_map = df_map.copy()
@@ -410,8 +424,12 @@ def plot_ms1_maps(
                 plt.close(fig)
                 produced_any = True
 
+        if not produced_any:
+            logger.warning("fig13: no MS1 map could be produced for any file.")
+        placeholder_text = "No MS1 map could be produced for any file!"
+
     if not produced_any:
-        fig = make_empty_figure("Metric 'MS1_map' not available!", title="MS1 map")
+        fig = make_empty_figure(placeholder_text, title="MS1 map")
         save_figure(fig, subfolder, "fig13_MS1_map", args)
 
 
@@ -439,12 +457,8 @@ def plot_pump_pressure(
                 df = df.iloc[range(0, df.shape[0], samples)]
             frames.append(df.assign(filename=fname))
 
-    if not frames and dataframes:
-        logger.warning("fig14: no pump pressure recorded in any file; figure skipped.")
-        return
     if not frames:
-        fig = make_empty_figure("No Pump Pressure data available!", title=title)
-        save_figure(fig, output_path, "fig14_Pump_pressure", args)
+        logger.warning("fig14: no pump pressure recorded in any file; figure skipped.")
         return
 
     df_long = pd.concat(frames, ignore_index=True)
@@ -474,13 +488,6 @@ def plot_psm_ppm_error_boxplot(
     once by the caller)."""
     title = "Boxplot of PSM ppm error quartiles"
 
-    if not array_values:
-        fig = make_empty_figure(
-            "Metric 'filtered_psms_ppm_error_quartiles' not available!", title=title
-        )
-        save_figure(fig, output_path, "fig15_PSM_error_boxplots", args)
-        return
-
     rows = []
     for fname in hdf5_file_names:
         if fname not in array_values:
@@ -490,31 +497,20 @@ def plot_psm_ppm_error_boxplot(
             rows.append({"filename": fname, "Q1": q[0], "Q2": q[1], "Q3": q[2]})
 
     if not rows:
-        fig = make_empty_figure(
-            "Metric 'filtered_psms_ppm_error_quartiles' not available!", title=title
+        logger.warning(
+            "fig15: metric 'filtered_psms_ppm_error_quartiles' not available; figure skipped."
         )
-        save_figure(fig, output_path, "fig15_PSM_error_boxplots", args)
         return
 
     df_pl15 = pd.DataFrame(rows)
 
     # attach mean/sigma by filename, so they stay aligned with the files that have quartiles
-    stat_cols = [
-        c
-        for c in ("filtered_psms_ppm_error_mean", "filtered_psms_ppm_error_sigma")
-        if c in single_values.columns
-    ]
+    # (filtered_psms_ppm_error_mean / filtered_psms_ppm_error_sigma)
+    mean_col, sigma_col = "MS:4000178", "MS:4000179"
+    stat_cols = [c for c in (mean_col, sigma_col) if c in single_values.columns]
     df_pl15 = df_pl15.merge(single_values[["filename"] + stat_cols], on="filename", how="left")
-    mean_vals = (
-        df_pl15["filtered_psms_ppm_error_mean"]
-        if "filtered_psms_ppm_error_mean" in df_pl15.columns
-        else None
-    )
-    sd_vals = (
-        df_pl15["filtered_psms_ppm_error_sigma"]
-        if "filtered_psms_ppm_error_sigma" in df_pl15.columns
-        else None
-    )
+    mean_vals = df_pl15[mean_col] if mean_col in df_pl15.columns else None
+    sd_vals = df_pl15[sigma_col] if sigma_col in df_pl15.columns else None
 
     fig = go.Figure()
     fig.add_trace(
@@ -540,20 +536,16 @@ def plot_additional_headers(
     args: argparse.Namespace,
     output_path: str,
 ) -> None:
-    """fig16: One line plot per vendor-specific extra header column (Thermo/Bruker), overlaid across files."""
+    """fig16: One line plot per vendor-specific extra header column (Thermo/Bruker),
+    overlaid across files. The subfolder is only created, if a plot is written."""
     subfolder = os.path.join(output_path, "fig16_additional_headers")
-    os.makedirs(subfolder, exist_ok=True)
-    placeholder_basename = os.path.join("fig16_additional_headers", "fig16_additional_headers")
 
-    entry = registry.get("Extracted_Headers")
-    if entry is None:
+    # the accession of the extracted headers differs per vendor
+    header_accessions = ("THERMO", "BRUKER")
+    if not any(accession in registry for accession in header_accessions):
         logger.warning(
             "Metric 'Extracted_Headers' not available; no additional-header plots produced."
         )
-        fig = make_empty_figure(
-            "Metric 'Extracted_Headers' not available!", title="Additional headers"
-        )
-        save_figure(fig, output_path, placeholder_basename, args)
         return
 
     # The key's accession and the time header + its unit differ per vendor, so
@@ -567,7 +559,7 @@ def plot_additional_headers(
     for path in hdf5_paths:
         fname = Path(path).stem
         with _skip_file_on_error("fig16", fname):
-            full_key = find_full_key(path, "Extracted_Headers")
+            full_key = find_full_key(path, "THERMO") or find_full_key(path, "BRUKER")
             if full_key is None:
                 continue
             cols = list_group_columns(path, full_key)
@@ -589,20 +581,12 @@ def plot_additional_headers(
         logger.warning(
             "No 'Extracted_Headers' columns found in any file; no additional-header plots produced."
         )
-        fig = make_empty_figure(
-            "No 'Extracted_Headers' columns found in any file!", title="Additional headers"
-        )
-        save_figure(fig, output_path, placeholder_basename, args)
         return
 
     if not time_header_by_file:
         logger.warning(
             "No time header found in the extracted headers, cannot plot additional headers!"
         )
-        fig = make_empty_figure(
-            "No time header found in the extracted headers!", title="Additional headers"
-        )
-        save_figure(fig, output_path, placeholder_basename, args)
         return
 
     # "Id" is the Bruker frame number, not a measured value
@@ -676,6 +660,7 @@ def plot_additional_headers(
         fig.update_layout(yaxis_title=display_header)
         fig.update_layout(xaxis_title="Time (sec)" if args.RT_unit == "sec" else "Time (min)")
 
+        os.makedirs(subfolder, exist_ok=True)
         basename = os.path.join("fig16_additional_headers", re.sub(r"\W+", "", display_header))
         save_figure(fig, output_path, basename, args)
 
@@ -689,7 +674,6 @@ def plot_bruker_calibrants(
     the registry - it is Bruker-only, so files lacking it (Thermo data) are
     simply not part of `dataframes`, and no plots are produced if none has it)."""
     subfolder = os.path.join(output_path, "fig17_BRUKER_calibrants")
-    os.makedirs(subfolder, exist_ok=True)
 
     if not dataframes:
         return
@@ -708,6 +692,7 @@ def plot_bruker_calibrants(
         return
     df_calibrants = pd.concat(frames, ignore_index=True)
     calibrants = df_calibrants[["calibrant_mz", "calibrant_mobility"]].drop_duplicates()
+    os.makedirs(subfolder, exist_ok=True)
 
     for i, (_, row) in enumerate(calibrants.iterrows(), start=1):
         with _skip_file_on_error("fig17", f"calibrant {i}"):
