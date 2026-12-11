@@ -223,8 +223,43 @@ def test_visualize_dia(tmp_path):
         "fig12c_table_loadings_all.tsv",
         "fig13_MS1_map",
     ]
-    # (the pipeline expects the MS1 map folder)
-    assert not list((output / "fig13_MS1_map").iterdir())
+    # the pipeline expects the MS1 map folder, never empty: without a map a placeholder figure
+    assert [path.name for path in (output / "fig13_MS1_map").iterdir()] == [
+        "fig13_MS1_map.plotly.json"
+    ]
+
+
+@pytest.mark.parametrize(
+    "maps, expected",
+    [
+        # a map for the file with the metric, none (and no placeholder) for the other one
+        ({"run_a": "filled"}, ["fig13_MS1_map_run_a.png"]),
+        # an empty map (a run without MS1 spectra) is no map
+        ({"run_a": "filled", "run_b": "empty"}, ["fig13_MS1_map_run_a.png"]),
+        ({"run_a": "empty", "run_b": "empty"}, ["fig13_MS1_map.plotly.json"]),
+        ({}, ["fig13_MS1_map.plotly.json"]),
+    ],
+)
+def test_ms1_map_dia(tmp_path, maps, expected):
+    """The MS1 map is plotted for DIA runs too, if it was collected from the mzML file."""
+    files = [_dia_hdf5(tmp_path, "run_a"), _dia_hdf5(tmp_path, "run_b", offset=1)]
+    for path in files:
+        kind = maps.get(Path(path).stem)
+        if kind is None:
+            continue
+        with h5py.File(path, "a") as f:
+            mzhdf5.add_table_to_hdf5(
+                f,
+                "LOCAL:rtMzIntensityMS1",
+                "MS1_map",
+                "MS1 ion map data",
+                "test",
+                ["retention_time", "mz", "intensity"],
+                [[10.0, 20.0], [400.0, 500.0], [1000.0, 2000.0]] if kind == "filled" else [[]] * 3,
+                ["float64", "float64", "float64"],
+            )
+    output = _visualize(files, tmp_path)
+    assert sorted(path.name for path in (output / "fig13_MS1_map").iterdir()) == expected
 
 
 def test_output_column_order(tmp_path):

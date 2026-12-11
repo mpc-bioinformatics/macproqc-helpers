@@ -366,8 +366,9 @@ def plot_ms1_maps(
     hdf5_paths: List[str], registry: Dict[str, dict], args: argparse.Namespace, output_path: str
 ) -> None:
     """fig13: One ion map (RT vs. m/z, colored by log intensity) per file. The
-    subfolder is always created (even if no map is produced), as the pipeline
-    expects it."""
+    subfolder is always created and never left empty: if no map is produced
+    (e.g. the metric is missing), it holds a placeholder figure, as the
+    pipeline expects the folder (and empty folders may not be staged out)."""
     subfolder = os.path.join(output_path, "fig13_MS1_map")
     os.makedirs(subfolder, exist_ok=True)
 
@@ -376,6 +377,7 @@ def plot_ms1_maps(
 
     if entry is None:
         logger.warning("Metric 'MS1_map' not available; no ion maps produced.")
+        placeholder_text = "Metric 'MS1_map' not available!"
     else:
         for path in hdf5_paths:
             fname = Path(path).stem
@@ -384,6 +386,13 @@ def plot_ms1_maps(
                 # populated grid cell, bounded by -ms1_map_rt_bins/-ms1_map_mz_bins)
                 df_map = read_dataframe_metric_single_file(path, "LOCAL:rtMzIntensityMS1")
                 if df_map is None:
+                    continue
+                # an empty map (e.g. a run without MS1 spectra) is no map
+                if df_map.empty:
+                    logger.warning(
+                        "fig13: metric 'MS1_map' is empty in file '%s'; no ion map produced.",
+                        fname,
+                    )
                     continue
 
                 df_map = df_map.copy()
@@ -417,6 +426,11 @@ def plot_ms1_maps(
 
         if not produced_any:
             logger.warning("fig13: no MS1 map could be produced for any file.")
+        placeholder_text = "No MS1 map could be produced for any file!"
+
+    if not produced_any:
+        fig = make_empty_figure(placeholder_text, title="MS1 map")
+        save_figure(fig, subfolder, "fig13_MS1_map", args)
 
 
 def plot_pump_pressure(

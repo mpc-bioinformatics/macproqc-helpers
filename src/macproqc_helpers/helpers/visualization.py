@@ -61,7 +61,8 @@ Architecture
   plot/table row; if a metric is missing from *all* files, its figure is not
   created (or an all-NaN table column is produced instead), with a warning,
   and the script continues. Only the PCA plots get a placeholder figure
-  stating why no PCA could be computed.
+  stating why no PCA could be computed, and the MS1 map folder (fig13), which
+  the pipeline expects, one if no map could be produced.
 """
 
 import argparse
