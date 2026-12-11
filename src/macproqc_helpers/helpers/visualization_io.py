@@ -69,7 +69,11 @@ def read_single_values(
         fname = Path(path).stem
         data["filename"].append(fname)
         with h5py.File(path, "r") as hdf:
-            keys = {_accession(key): key for key in hdf.keys()}
+            # the first key of each accession, like `_find_key` (duplicates are
+            # warned about when building the registry)
+            keys: Dict[str, str] = {}
+            for key in hdf.keys():
+                keys.setdefault(_accession(key), key)
             for accession in single_accessions:
                 full_key = keys.get(accession)
                 if full_key is None:

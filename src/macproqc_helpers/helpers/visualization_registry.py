@@ -185,8 +185,23 @@ def build_metric_registry(hdf5_paths: List[str]) -> Dict[str, dict]:
 
     for path in hdf5_paths:
         with h5py.File(path, "r") as hdf:
+            # the first key of each accession in this file (the one read, see `visualization_io`)
+            first_key: Dict[str, str] = {}
             for key in hdf.keys():
                 accession = _accession(key)
+                if accession in first_key:
+                    # should not happen (e.g. the same metric from two producers in one file)
+                    logger.warning(
+                        "Metric '%s' is contained more than once in file '%s' ('%s' and '%s'); "
+                        "only '%s' is used.",
+                        accession,
+                        os.path.basename(path),
+                        first_key[accession],
+                        key,
+                        first_key[accession],
+                    )
+                else:
+                    first_key[accession] = key
                 item = hdf[key]
                 if accession not in example_full_key:
                     example_full_key[accession] = key
