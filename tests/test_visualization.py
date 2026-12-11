@@ -268,7 +268,8 @@ def test_output_column_order(tmp_path):
         files,
         tmp_path,
         "-output_column_order",
-        "filename,number_of_MS1_spectra,MS:4000070,MS1_TIC_quantile_RT",
+        # (spaces around the names and empty entries are ignored)
+        "filename, number_of_MS1_spectra ,MS:4000070,,MS1_TIC_quantile_RT, ",
         "-RT_unit",
         "min",
     )
@@ -282,6 +283,7 @@ def test_output_column_order(tmp_path):
         "MS1_TIC_quantile_RT_2",
         "MS1_TIC_quantile_RT_3",
     ]
+    assert table["number_of_MS1_spectra"].tolist() == [611, 612]
     # seconds and minutes, both shown in minutes
     assert table["retention_time_acquisition_range_max"][0] == pytest.approx(1862.269251024 / 60)
     assert table["MS1_TIC_quantile_RT_1"][0] == pytest.approx(13.7779983218667)

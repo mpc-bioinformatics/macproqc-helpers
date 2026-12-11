@@ -633,8 +633,13 @@ def visualize(args: argparse.Namespace) -> None:
     if args.output_column_order is None:
         metric_list = metrics_with_flag(registry, "in_summary_table", DEFAULT_SUMMARY_TABLE_METRICS)
     else:
-        # accessions or names (qc_short_name) of the metrics
-        metric_list = [find_metric(registry, m) for m in args.output_column_order.split(",")]
+        # accessions or names (qc_short_name) of the metrics (surrounding spaces and empty
+        # entries are ignored, e.g. "filename, nr_MS1,")
+        metric_list = [
+            find_metric(registry, m.strip())
+            for m in args.output_column_order.split(",")
+            if m.strip()
+        ]
 
     pca_raw_metrics = metrics_with_flag(registry, "pca_raw", DEFAULT_PCA_RAW_METRICS)
     pca_all_metrics = metrics_with_flag(
