@@ -54,7 +54,8 @@ Architecture
   values + the registry), drives `_process_group_metrics`, and calls out to
   the per-figure functions with whatever data they need already fetched.
 - Single and array metrics given in a unit of time (second or minute, by
-  their `unit_accession`) are converted into `-RT_unit` right after reading.
+  their `unit_accession`) are converted into `-RT_unit` while reading, by the
+  unit given in each file (producers may differ in it).
 - Missing metrics never abort the run: if a metric is missing from a
   specific file, that file is skipped (with a warning) for that particular
   plot/table row; if a metric is missing from *all* files, its figure is not
@@ -101,7 +102,6 @@ from macproqc_helpers.helpers.visualization_registry import (
     find_metric,
     get_or_update_metric_registry,
     metrics_with_flag,
-    time_unit_factor,
 )
 from macproqc_helpers.helpers.visualization_tables import (
     _build_hdf5_feature_table,
@@ -439,11 +439,8 @@ def _process_group_metrics(
         data: Dict[str, Any]
         try:
             if metric_type == TYPE_ARRAY:
-                data = dict(read_array_metric(hdf5_files, metric))
                 # values given in a unit of time are converted into the requested RT unit
-                factor = time_unit_factor(metric, entry, args.RT_unit)
-                if factor is not None and factor != 1.0:
-                    data = {f: np.asarray(v, dtype=float) * factor for f, v in data.items()}
+                data = dict(read_array_metric(hdf5_files, metric, args.RT_unit))
             else:
                 data = dict(read_dataframe_metric(hdf5_files, metric))
         except Exception as exc:  # noqa: BLE001 - intentionally broad, see module docstring
@@ -589,16 +586,11 @@ def visualize(args: argparse.Namespace) -> None:
     args.hdf5_files = hdf5_files
 
     registry = get_or_update_metric_registry(hdf5_files, args.metric_registry_file)
-    single_values = read_single_values(hdf5_files, registry)
+    # single metrics given in a unit of time are converted into the requested RT unit
+    single_values = read_single_values(hdf5_files, registry, args.RT_unit)
     hdf5_file_names = single_values["filename"].tolist()
     # the names of the metrics (by accession) in tables and plots
     names = {acc: entry.get("qc_short_name") or acc for acc, entry in registry.items()}
-
-    # single metrics given in a unit of time are converted into the requested RT unit
-    for acc in single_values.columns:
-        factor = time_unit_factor(acc, registry.get(acc), args.RT_unit)
-        if factor is not None and factor != 1.0:
-            single_values[acc] = pd.to_numeric(single_values[acc], errors="coerce") * factor
 
     if args.group is None:
         use_group = False

@@ -143,6 +143,32 @@ def test_mixed_batch(tmp_path):
     assert single_values["MS:4000059"].tolist() == [500, 611]
 
 
+def _rescale_time_metric(hdf5_path: str, accession: str, factor: float, unit: str) -> None:
+    """Store a time metric of an HDF5 file in another unit (values * `factor`)."""
+    with h5py.File(hdf5_path, "a") as f:
+        (key,) = [k for k in f.keys() if k.split(" ! ")[0] == accession]
+        f[key][...] = f[key][...] * factor
+        f[key].attrs["unit_accession"] = unit
+
+
+@pytest.mark.parametrize("rt_unit, to_rt_unit", [("sec", 1.0), ("min", 1 / 60)])
+def test_time_unit_per_file(tmp_path, rt_unit, to_rt_unit):
+    """Each file's own unit of time is converted, not only the first file's (in the registry)."""
+    files = [_dia_hdf5(tmp_path, "run_a"), _dia_hdf5(tmp_path, "run_b")]
+    # the second file has the RT quantiles (array) in seconds, the run duration (single) in minutes
+    _rescale_time_metric(files[1], "MS:4000190", 60.0, "UO:0000010")
+    _rescale_time_metric(files[1], "MS:4000067", 1 / 60, "UO:0000031")
+
+    table = _table(_visualize(files, tmp_path, "-RT_unit", rt_unit))
+    for column, value in [
+        ("MS1_TIC_quantile_RT_1", 13.7779983218667 * 60),
+        ("MS_run_duration", None),
+    ]:
+        assert table[column][0] == pytest.approx(table[column][1]), column
+        if value is not None:
+            assert table[column][0] == pytest.approx(value * to_rt_unit), column
+
+
 def test_visualize_dia(tmp_path):
     files = [
         _dia_hdf5(tmp_path, "run_a", start_time=START_TIMES[0]),

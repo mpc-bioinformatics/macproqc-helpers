@@ -171,7 +171,9 @@ def build_metric_registry(hdf5_paths: List[str]) -> Dict[str, dict]:
     Dict[str, dict]
         Mapping of metric accession -> {"type", "example_full_key",
         "dynamic_columns", "qc_short_name", "unit_accession"} (short name and
-        unit as given in the first file containing the metric). Only metrics
+        unit as given in the first file containing the metric; the unit is
+        informational only, time values are converted by the unit of each
+        file when read, see `visualization_io`). Only metrics
         actually present in at least one of `hdf5_paths` are included.
         PCA/summary-table flags are not set here, see `seed_default_flags`.
     """
@@ -332,12 +334,12 @@ def find_metric(registry: Dict[str, dict], token: str) -> str:
     return token
 
 
-def time_unit_factor(accession: str, entry: Optional[dict], rt_unit: str) -> Optional[float]:
+def time_unit_factor(accession: str, unit: str, rt_unit: str) -> Optional[float]:
     """The factor converting a metric given in a unit of time (second or minute,
-    by its `unit_accession`) into `rt_unit` ('sec' or 'min'); None if the
-    metric is not given in a unit of time. The retention time range (MS:4000070)
-    is in seconds, also if written without unit."""
-    unit = (entry or {}).get("unit_accession") or ""
+    by its `unit_accession` in the file) into `rt_unit` ('sec' or 'min'); None
+    if the metric is not given in a unit of time. The retention time range
+    (MS:4000070) is in seconds, also if written without unit. The unit is
+    taken per file, as files of different producers may differ in it."""
     if not unit and accession == "MS:4000070":
         unit = "UO:0000010"
     seconds = _SECONDS_PER_TIME_UNIT.get(unit)

@@ -13,7 +13,13 @@ import h5py
 import numpy as np
 import pandas as pd
 
-from macproqc_helpers.helpers.visualization_registry import TYPE_SINGLE, _accession, _short_name
+from macproqc_helpers.helpers.visualization_registry import (
+    TYPE_SINGLE,
+    _accession,
+    _attr_str,
+    _short_name,
+    time_unit_factor,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,12 +34,25 @@ def _find_key(hdf: h5py.File, accession: str) -> Optional[str]:
     return None
 
 
-def read_single_values(hdf5_paths: List[str], registry: Dict[str, dict]) -> pd.DataFrame:
+def _time_factor(dataset: h5py.Dataset, accession: str, rt_unit: Optional[str]) -> Optional[float]:
+    """The factor converting the values of `dataset` into `rt_unit` by the unit
+    of time given in this very file (None: no conversion; also if `rt_unit` is
+    None)."""
+    if rt_unit is None:
+        return None
+    factor = time_unit_factor(accession, _attr_str(dataset.attrs, "unit_accession"), rt_unit)
+    return None if factor == 1.0 else factor
+
+
+def read_single_values(
+    hdf5_paths: List[str], registry: Dict[str, dict], rt_unit: Optional[str] = None
+) -> pd.DataFrame:
     """Read all "single" metrics for every file into one small DataFrame
     (one row per file, in the same order as `hdf5_paths`, one column per
     metric accession). Single values are cheap (scalars), so unlike
     arrays/dataframes they are all read once up front rather than lazily per
-    plot."""
+    plot. If `rt_unit` ('sec' or 'min') is given, values in a unit of time are
+    converted into it, by the unit given in each file."""
     single_accessions = [
         accession
         for accession, entry in registry.items()
@@ -67,14 +86,22 @@ def read_single_values(hdf5_paths: List[str], registry: Dict[str, dict]) -> pd.D
                     )
                     data[accession].append(np.nan)
                 else:
-                    data[accession].append(dataset[0] if len(dataset.shape) > 0 else dataset[()])
+                    value = dataset[0] if len(dataset.shape) > 0 else dataset[()]
+                    factor = _time_factor(dataset, accession, rt_unit)
+                    if factor is not None:
+                        value = pd.to_numeric(value, errors="coerce") * factor
+                    data[accession].append(value)
 
     return pd.DataFrame(data)
 
 
-def read_array_metric(hdf5_paths: List[str], accession: str) -> Dict[str, np.ndarray]:
+def read_array_metric(
+    hdf5_paths: List[str], accession: str, rt_unit: Optional[str] = None
+) -> Dict[str, np.ndarray]:
     """Read one array-type metric for every file, opening/closing each file
-    one at a time. Files missing the metric are omitted (with a warning)."""
+    one at a time. Files missing the metric are omitted (with a warning). If
+    `rt_unit` ('sec' or 'min') is given, values in a unit of time are
+    converted into it, by the unit given in each file."""
     result: Dict[str, np.ndarray] = {}
     for path in hdf5_paths:
         fname = Path(path).stem
@@ -83,7 +110,12 @@ def read_array_metric(hdf5_paths: List[str], accession: str) -> Dict[str, np.nda
             if full_key is None:
                 logger.warning("Metric '%s' missing in file '%s'.", accession, fname)
                 continue
-            result[fname] = hdf[full_key][:]
+            dataset = hdf[full_key]
+            values = dataset[:]
+            factor = _time_factor(dataset, accession, rt_unit)
+            if factor is not None:
+                values = np.asarray(values, dtype=float) * factor
+            result[fname] = values
     return result
 
 
