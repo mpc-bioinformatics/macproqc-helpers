@@ -107,6 +107,21 @@ def _wanted(accessions: Optional[List[str]]) -> Callable[[str], bool]:
     return lambda accession: accession in selected
 
 
+def tic_area(rts: List[float], tics: List[float]) -> float:
+    """
+    The area under a total ion current chromatogram: the TIC integrated over the retention time
+    (in seconds) with the trapezoidal rule. With less than two spectra, there is no area (0).
+    """
+    if len(rts) < 2:
+        return 0.0
+    order = np.argsort(rts, kind="stable")  # the spectra are usually already sorted by RT
+    return float(
+        np.trapezoid(
+            np.asarray(tics, dtype=np.float64)[order], np.asarray(rts, dtype=np.float64)[order]
+        )
+    )
+
+
 def _cv_params(element: ET.Element) -> List[Tuple[str, str, str]]:
     """The (accession, name, value) of all cvParams directly below an mzML element."""
     return [
@@ -287,8 +302,6 @@ def collect(args: argparse.Namespace) -> None:
         ms2_num_peaks = []
         ms2_mz = []  # This is the MS2-MZ-BLOB (needed or the Ion-Map)
 
-        accumulated_ms1_tic = 0.0
-        accumulated_ms2_tic = 0.0
         mz_min = math.inf
         mz_max = -math.inf
         last_rt: float | None = None
@@ -313,7 +326,6 @@ def collect(args: argparse.Namespace) -> None:
                 ms1_rt.append(rt)
                 ms1_tic.append(tic_i)
                 ms1_num_peaks.append(npeaks)
-                accumulated_ms1_tic += tic_i
                 if npeaks != 0:
                     mz_min = min(mz_min, mz.min())
                     mz_max = max(mz_max, mz.max())
@@ -322,7 +334,6 @@ def collect(args: argparse.Namespace) -> None:
                 ms2_rt.append(rt)
                 ms2_tic.append(tic_i)
                 ms2_num_peaks.append(npeaks)
-                accumulated_ms2_tic += tic_i
                 if want_precursors:
                     precs = spectrum.getPrecursors()
                     if len(precs) != 1:
@@ -330,7 +341,8 @@ def collect(args: argparse.Namespace) -> None:
                     ms2_mz.append(precs[0].getMZ())
                     num_ms2_prec_charges[precs[0].getCharge()] += 1
 
-        # Get accumulated TICs for MS1 and MS2
+        # the areas under the TIC chromatograms of MS1 and MS2 (the short names are kept for
+        # compatibility with earlier HDF5 files, in which these were the plain sums of the TICs)
         if want("MS:4000029"):
             mzhdf5.add_entry_to_hdf5(
                 f=out_h5,
@@ -338,7 +350,7 @@ def collect(args: argparse.Namespace) -> None:
                 qc_short_name="accumulated_MS1_TIC",
                 qc_name="area under TIC in MS1",
                 qc_description="The area under the total ion current chromatogram (MS:1000235) of all MS1 spectra.",
-                value=accumulated_ms1_tic,
+                value=tic_area(ms1_rt, ms1_tic),
                 value_shape=(1,),
                 value_type="float64",
                 unit_accession="",
@@ -352,7 +364,7 @@ def collect(args: argparse.Namespace) -> None:
                 qc_short_name="accumulated_MS2_TIC",
                 qc_name="area under TIC in MS2",
                 qc_description="The area under the total ion current chromatogram (MS:1000235) of all MS2 spectra.",
-                value=accumulated_ms2_tic,
+                value=tic_area(ms2_rt, ms2_tic),
                 value_shape=(1,),
                 value_type="float64",
                 unit_accession="",

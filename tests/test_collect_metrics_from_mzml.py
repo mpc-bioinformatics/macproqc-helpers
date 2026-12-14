@@ -88,8 +88,6 @@ def _reference_metrics(exp):
     so a bug in one is unlikely to be mirrored in the other."""
     ms1_rt, ms1_tic, ms1_peaks = [], [], []
     ms2_rt, ms2_tic = [], []
-    accumulated_ms1_tic = 0.0
-    accumulated_ms2_tic = 0.0
     raw_ms1_peaks = []
 
     all_basepeaks = []
@@ -101,11 +99,13 @@ def _reference_metrics(exp):
             ms1_rt.append(spectrum.getRT())
             ms1_tic.append(tic)
             ms1_peaks.append(len(intens))
-            accumulated_ms1_tic += tic
         elif spectrum.getMSLevel() == 2:
             ms2_rt.append(spectrum.getRT())
             ms2_tic.append(tic)
-            accumulated_ms2_tic += tic
+
+    def trapezoid_area(rts, tics):
+        # the area under the TIC chromatogram: sum of the trapezoids between neighbouring spectra
+        return sum((rts[i + 1] - rts[i]) * (tics[i] + tics[i + 1]) / 2 for i in range(len(rts) - 1))
 
     base_peak_intensity_max = max(all_basepeaks)
     for spectrum in exp.getSpectra():
@@ -118,14 +118,24 @@ def _reference_metrics(exp):
     return {
         "num_ms1": len(ms1_rt),
         "num_ms2": len(ms2_rt),
-        "accumulated_ms1_tic": accumulated_ms1_tic,
-        "accumulated_ms2_tic": accumulated_ms2_tic,
+        "ms1_tic_area": trapezoid_area(ms1_rt, ms1_tic),
+        "ms2_tic_area": trapezoid_area(ms2_rt, ms2_tic),
         "rt_first": exp.getSpectrum(0).getRT(),
         "rt_last": exp.getSpectrum(exp.getNrSpectra() - 1).getRT(),
         "base_peak_intensity_max": base_peak_intensity_max,
         "raw_ms1_peak_sum": sum(raw_ms1_peaks),
         "ms1_num_peaks": sorted(ms1_peaks),
     }
+
+
+def test_tic_area_is_integrated_over_the_retention_time():
+    # trapezoids: 10 s * (1 + 3) / 2 + 30 s * (3 + 1) / 2 = 20 + 60 (not the sum of the TICs: 5)
+    assert collect_metrics_from_mzml.tic_area([0.0, 10.0, 40.0], [1.0, 3.0, 1.0]) == 80.0
+    # the spectra are sorted by RT first
+    assert collect_metrics_from_mzml.tic_area([40.0, 0.0, 10.0], [1.0, 1.0, 3.0]) == 80.0
+    # no area without at least two spectra
+    assert collect_metrics_from_mzml.tic_area([], []) == 0.0
+    assert collect_metrics_from_mzml.tic_area([5.0], [100.0]) == 0.0
 
 
 def test_metrics_match_reference(small_mzml, tmp_path):
@@ -136,12 +146,8 @@ def test_metrics_match_reference(small_mzml, tmp_path):
         assert int(out["MS:4000059 ! nr_MS1"][0]) == ref["num_ms1"]
         assert int(out["MS:4000060 ! nr_MS2"][0]) == ref["num_ms2"]
 
-        assert out["MS:4000029 ! accumulated_MS1_TIC"][()] == pytest.approx(
-            ref["accumulated_ms1_tic"]
-        )
-        assert out["MS:4000030 ! accumulated_MS2_TIC"][()] == pytest.approx(
-            ref["accumulated_ms2_tic"]
-        )
+        assert out["MS:4000029 ! accumulated_MS1_TIC"][()] == pytest.approx(ref["ms1_tic_area"])
+        assert out["MS:4000030 ! accumulated_MS2_TIC"][()] == pytest.approx(ref["ms2_tic_area"])
 
         rt_range = out["MS:4000070 ! RT_range"][()]
         assert rt_range[0] == pytest.approx(ref["rt_first"])
@@ -263,7 +269,11 @@ def test_precursors_are_only_needed_for_the_precursor_charges(tmp_path):
         _run_collect(str(path), tmp_path, accessions=["MS:4000063"])
 
     with _run_collect(str(path), tmp_path, accessions=DIA_ACCESSIONS) as out:
-        assert out["MS:4000030 ! accumulated_MS2_TIC"][0] == pytest.approx(11.0)
+        # the MS2 spectrum without precursor is used (its TIC)
+        ms2_tic = out["MS:4000212 ! MS2_TIC"]["MS:1000285 ! total ion current"]
+        assert list(ms2_tic) == pytest.approx([11.0])
+        # the TIC area of the two MS1 spectra: 2 s * (30 + 70) / 2
+        assert out["MS:4000029 ! accumulated_MS1_TIC"][0] == pytest.approx(100.0)
 
 
 def test_unknown_accessions_raise():
