@@ -162,7 +162,7 @@ def test_dda_metadata_from_the_root_attributes(tmp_path):
     assert run["metadata"]["label"] == "run"
     input_file = run["metadata"]["inputFiles"][0]
     assert input_file["name"] == "my_raw_file"
-    assert input_file["location"] == "my_raw_file"
+    assert input_file["location"] == "file:my_raw_file"
     assert input_file["fileFormat"] == {"accession": "MS:1002817", "name": "Bruker TDF format"}
     # the SHA-1, but no start time (unknown: -1)
     assert [p["accession"] for p in input_file["fileProperties"]] == ["MS:1000569"]
@@ -185,7 +185,8 @@ def test_hdf5_without_metadata_attributes(tmp_path):
 
     assert mzqc["runQualities"][0]["metadata"]["label"] == "old_run"
     input_file = mzqc["runQualities"][0]["metadata"]["inputFiles"][0]
-    assert input_file["name"] == input_file["location"] == "old_run"
+    assert input_file["name"] == "old_run"
+    assert input_file["location"] == "file:old_run"
     assert input_file["fileFormat"]["accession"] == "MS:1000560"
     # only macproqc-helpers itself (in particular no Comet)
     assert sorted(_software(mzqc)) == ["macproqc-helpers"]

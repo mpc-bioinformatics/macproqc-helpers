@@ -19,6 +19,7 @@ import re
 from datetime import datetime
 from importlib import resources
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 
 import h5py
 from mzqc import MZQCFile as qc
@@ -197,10 +198,11 @@ def input_file_from_attributes(hdf5_file: h5py.File, hdf5_path: str) -> qc.Input
                 accession=SHA1_PROPERTY[0], name=SHA1_PROPERTY[1], value=attrs["source_file_sha1"]
             )
         )
-    # the location is required by mzQC, but the original path of the file is not known
+    # the location is required by mzQC (as URI), but the original path of the file is not
+    # known: a file URI with only the (percent-encoded) name
     return qc.InputFile(
         name=str(name),
-        location=str(name),
+        location="file:" + quote(str(name)),
         fileFormat=file_format,
         fileProperties=file_properties,
     )
