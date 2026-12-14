@@ -338,6 +338,40 @@ def test_mzml_header_is_read(tmp_path):
     ]
 
 
+@pytest.mark.parametrize(
+    "name, location, expected",
+    [
+        # tdf2mzml: the files within the .d folder, named the same in every run
+        ("analysis.tdf", "medium_bruker.d/analysis.tdf", "medium_bruker.d"),
+        ("analysis.tdf", "/tmp/work/ab/run_1.d/analysis.tdf", "run_1.d"),
+        # ProteoWizard: the location is the .d folder (as URI)
+        ("analysis.tdf", "file:///C:/data/run%201.D", "run 1.D"),
+        ("analysis.tdf", "C:\\data\\run_2.d", "run_2.d"),
+        # other files keep their name
+        ("my_run", "file:///data/my_run.raw", "my_run"),
+        ("my_run.raw", "my_run.raw", "my_run.raw"),
+        ("analysis.tdf", "", "analysis.tdf"),
+    ],
+)
+def test_source_file_name(name, location, expected):
+    assert collect_metrics_from_mzml._source_file_name(name, location) == expected
+
+
+def test_bruker_source_file_is_named_by_folder(tmp_path):
+    """All Bruker runs have an "analysis.tdf": the run's raw data is named by its .d folder."""
+    path = tmp_path / "header.mzML"
+    path.write_bytes(
+        MZML_HEADER.replace(
+            b'<sourceFile id="RAW1" name="my_run" location="file:///data/my_run.raw">',
+            b'<sourceFile id="sf" name="analysis.tdf" location="medium_bruker.d/analysis.tdf">',
+        )
+    )
+
+    source_file, _software = collect_metrics_from_mzml.read_mzml_header(str(path))
+
+    assert source_file["name"] == "medium_bruker.d"
+
+
 def test_provenance_is_stored(small_mzml, tmp_path):
     mzml_path, _exp = small_mzml
 

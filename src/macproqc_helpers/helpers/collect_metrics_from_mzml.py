@@ -3,10 +3,12 @@ import datetime
 import gzip
 import logging
 import math
+import re
 import time
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from typing import Callable, Dict, List, Optional, Tuple
+from urllib.parse import unquote
 
 import h5py
 import numpy as np
@@ -130,12 +132,27 @@ def _cv_params(element: ET.Element) -> List[Tuple[str, str, str]]:
     ]
 
 
+def _source_file_name(name: str, location: str) -> str:
+    """
+    The name of a source file. A file within a ".d" folder (e.g. Bruker's "analysis.tdf", named
+    the same in every run) is named by its folder ("sample.d"), the raw data of the run. Only the
+    name of the folder is taken from the location, not the path.
+    """
+    parts = [part for part in re.split(r"[/\\]", unquote(location)) if part]
+    if parts and parts[-1] == name:
+        parts = parts[:-1]  # the location of the file itself, not of its folder
+    if parts and parts[-1].lower().endswith(".d"):
+        return parts[-1]
+    return name
+
+
 def read_mzml_header(path: str) -> Tuple[Dict[str, str], List[Dict[str, str]]]:
     """
     Read the source file (the first <sourceFile>: name, file format, SHA-1) and the software
     (<softwareList>) from the header of an mzML file. Only the header is parsed (up to <run>).
-    The location of the source file is not used: it is the (temporary) path of the conversion,
-    which also would make the HDF5 files differ between machines.
+    The location of the source file is used only for the name of a ".d" folder (see
+    `_source_file_name`): it is the (temporary) path of the conversion, which also would make
+    the HDF5 files differ between machines.
     """
     source_file: Dict[str, str] = {}
     software: List[Dict[str, str]] = []
@@ -150,7 +167,9 @@ def read_mzml_header(path: str) -> Tuple[Dict[str, str], List[Dict[str, str]]]:
                 continue
 
             if tag == "sourceFile" and not source_file:
-                source_file["name"] = element.get("name", "")
+                source_file["name"] = _source_file_name(
+                    element.get("name", ""), element.get("location", "")
+                )
                 for accession, name, value in _cv_params(element):
                     if accession == SHA1_ACCESSION:
                         source_file["sha1"] = value
