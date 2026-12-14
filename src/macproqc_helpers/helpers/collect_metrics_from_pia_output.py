@@ -1,12 +1,19 @@
 import argparse
+import csv
 import io
 import math
+import re
+from typing import Dict, List
 
 import h5py
 import numpy as np
 import pandas as pd
 
 import macproqc_helpers.utils.hdf5 as mzhdf5
+from macproqc_helpers.utils.provenance import add_software
+
+# "MTD  software[1]  [MS, MS:1002251, Comet, 2026.01 rev. 1 (e4f767c)]" (not the "-setting" lines)
+MZTAB_SOFTWARE_REGEX = re.compile(r"MTD\tsoftware\[\d+\]\t\[(.*)\]\s*")
 
 
 def argparse_setup(subparsers: argparse._SubParsersAction):
@@ -36,6 +43,31 @@ def collect(args: argparse.Namespace) -> None:
         parse_protein_infos(args.pia_proteins, out_h5)
         parse_peptide_infos(args.pia_peptides, out_h5)
         parse_psm_infos(args.pia_PSMs, out_h5, args.store_all_infos)
+
+        # the software used for the identification (search engine and PIA), as provenance
+        for software in read_mztab_software(args.pia_PSMs):
+            add_software(out_h5, software["accession"], software["name"], software["version"])
+
+
+def read_mztab_software(mztab: str) -> List[Dict[str, str]]:
+    """The software ("MTD software[n]" lines: [CV, accession, name, version]) of an mzTab file."""
+    software = []
+    with open(mztab) as f:
+        for line in f:
+            match = MZTAB_SOFTWARE_REGEX.fullmatch(line)
+            if match:
+                # fields with commas are quoted (e.g. the name), but the version (last element)
+                # may also contain unquoted commas
+                fields = next(csv.reader([match.group(1)], skipinitialspace=True))
+                if len(fields) >= 4 and fields[2].strip():
+                    software.append(
+                        {
+                            "accession": fields[1].strip(),
+                            "name": fields[2].strip(),
+                            "version": ", ".join(fields[3:]).strip(),
+                        }
+                    )
+    return software
 
 
 def parse_peptide_infos(pia_peptide_csv: str, out_hdf5: h5py.File) -> None:

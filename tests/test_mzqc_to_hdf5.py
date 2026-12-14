@@ -155,6 +155,18 @@ def test_metadata(hdf5):
     assert not [key for key in hdf5.keys() if "comment" in hdf5[key].attrs]
 
 
+def test_mzqc_template(hdf5):
+    # the complete mzQC without its metrics, to keep the original metadata for the export
+    template = json.loads(hdf5.attrs["mzqc_template"])["mzQC"]
+    original = json.loads(FIXTURE.read_text())["mzQC"]
+
+    run = template["runQualities"][0]
+    assert run["qualityMetrics"] == []
+    assert run["metadata"] == original["runQualities"][0]["metadata"]
+    assert template["controlledVocabularies"] == original["controlledVocabularies"]
+    assert template["version"] == original["version"]
+
+
 def test_no_comment_without_fallback(monkeypatch, tmp_path):
     # a successful "download" (of the bundled ontology): no fallback at all
     bundled = resources.files("macproqc_helpers").joinpath("data", "psi-ms.obo").read_bytes()

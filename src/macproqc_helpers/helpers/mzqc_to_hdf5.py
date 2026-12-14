@@ -4,7 +4,9 @@ Convert an mzQC file (with a single run) into the per-run HDF5 format of macproq
 This is the reverse of `hdf5_to_mzqc`: every quality metric of the run becomes one
 HDF5 entry with the key "ACCESSION ! short_name" (see `utils/hdf5.py`). Tables
 (mzQC values given as dict) become HDF5 groups with one dataset per column.
-The run metadata (label, input file, software, CV) is stored as root attributes.
+The run metadata (label, input file, software, CV) is stored as root attributes, and the
+complete mzQC file without its metrics as root attribute "mzqc_template" (used by
+`hdf5_to_mzqc` to keep the original metadata).
 
 Metric and column names are taken from the PSI-MS ontology: a given local OBO file, or the
 current one downloaded from GitHub (if offline: the copy bundled with this package). The short name of a metric (the
@@ -19,6 +21,7 @@ Without any fallback, there is no "comment" attribute.
 """
 
 import argparse
+import json
 import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple
@@ -30,6 +33,9 @@ import macproqc_helpers.utils.hdf5 as mzhdf5
 from macproqc_helpers.utils.obo import PSI_MS_OBO_URL, Ontology, load_psi_ms_ontology
 
 logger = logging.getLogger(__name__)
+
+# root attribute with the source mzQC (without metrics), see `mzqc_template`
+MZQC_TEMPLATE_ATTR = "mzqc_template"
 
 
 def argparse_setup(subparsers: argparse._SubParsersAction):
@@ -244,8 +250,19 @@ def add_metadata_to_hdf5(
     if notes:
         attrs["comment"] = "\n".join(notes)
 
+    # the complete mzQC without its metrics: `hdf5-to-mzqc` takes its metadata from it
+    attrs[MZQC_TEMPLATE_ATTR] = mzqc_template(mzqc)
+
     for k, v in attrs.items():
         f.attrs[k] = v
+
+
+def mzqc_template(mzqc: qc.MzQcFile) -> str:
+    """The mzQC file (as JSON) without the metrics of its runs, keeping all metadata."""
+    data = json.loads(qc.JsonSerialisable.to_json(mzqc))
+    for run in data["mzQC"].get("runQualities") or []:
+        run["qualityMetrics"] = []
+    return json.dumps(data)
 
 
 def convert(args: argparse.Namespace) -> None:
