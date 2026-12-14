@@ -14,7 +14,11 @@ import h5py
 import numpy as np
 import pandas as pd
 
-from macproqc_helpers.helpers.visualization_registry import TYPE_ARRAY, TYPE_DATAFRAME
+from macproqc_helpers.helpers.visualization_registry import (
+    TYPE_ARRAY,
+    TYPE_DATAFRAME,
+    rt_unit_factor,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -27,27 +31,24 @@ def _sort_key(value: Any):
 
 
 def _build_wide_from_arrays(
-    metric: str, hdf5_file_names: List[str], array_values: Dict[str, np.ndarray], RT_unit: str
+    metric: str, name: str, hdf5_file_names: List[str], array_values: Dict[str, np.ndarray]
 ) -> pd.DataFrame:
     """Turn one array-type metric (e.g. RT quantiles) into one row per file,
-    one column per array position, named "{metric}_1", "{metric}_2", etc.
-    (or "{metric}_min"/"{metric}_max" for the special-cased "RT_range").
+    one column per array position, named "{name}_1", "{name}_2", etc. (or
+    "{name}_min"/"{name}_max" for the retention time range, MS:4000070).
     Files missing the metric get a row of NaN; the column count is set by
-    the longest array seen across all files."""
+    the longest array seen across all files. Values in a unit of time are
+    already converted into the requested RT unit by the caller."""
     ncols = max((len(v) for v in array_values.values()), default=0)
     rows = [
         list(array_values[file]) if file in array_values else [np.nan] * ncols
         for file in hdf5_file_names
     ]
-    if metric == "RT_range":
-        columns = [metric + "_" + suffix for suffix in ["min", "max"]]
+    if metric == "MS:4000070":
+        columns = [name + "_" + suffix for suffix in ["min", "max"]]
     else:
-        columns = [metric + "_" + str(i) for i in range(1, ncols + 1)]
-    df_tmp = pd.DataFrame(rows, columns=columns)
-    if metric == "RT_range" and RT_unit == "min":
-        df_tmp["RT_range_min"] = df_tmp["RT_range_min"] / 60
-        df_tmp["RT_range_max"] = df_tmp["RT_range_max"] / 60
-    return df_tmp
+        columns = [name + "_" + str(i) for i in range(1, ncols + 1)]
+    return pd.DataFrame(rows, columns=columns)
 
 
 def relabel_category_extremes(
@@ -63,7 +64,7 @@ def relabel_category_extremes(
 
 
 def _build_wide_from_dataframes(
-    metric: str, hdf5_file_names: List[str], dataframes: Dict[str, pd.DataFrame]
+    name: str, hdf5_file_names: List[str], dataframes: Dict[str, pd.DataFrame]
 ) -> pd.DataFrame:
     """Pivot a 2-column (category, value) dataframe metric (e.g. charge state
     fractions) into one row per file, one column per category."""
@@ -77,7 +78,7 @@ def _build_wide_from_dataframes(
         except Exception as exc:
             logger.warning(
                 "Could not pivot metric '%s' data for file '%s' (%s); treating as missing.",
-                metric,
+                name,
                 file,
                 exc,
             )
@@ -94,7 +95,7 @@ def _build_wide_from_dataframes(
             rows.append({col: series.get(col, np.nan) for col in all_columns})
 
     df_tmp = pd.DataFrame(rows, columns=all_columns)
-    df_tmp.columns = [metric + "_" + str(col) for col in df_tmp.columns]
+    df_tmp.columns = [name + "_" + str(col) for col in df_tmp.columns]
     return df_tmp
 
 
@@ -142,9 +143,13 @@ def _build_spike_in_table(
             # a negative retention time (-1) marks a spike-in without any XIC signal
             spike_data.loc[spike_data["retention time"] < 0, "retention time"] = np.nan
 
-            if RT_unit == "min":
-                spike_data["retention time"] = spike_data["retention time"] / 60
-                spike_data["predicted retention time"] = spike_data["predicted retention time"] / 60
+            # both retention times are given in seconds
+            to_rt_unit = rt_unit_factor(1.0, RT_unit)
+            if to_rt_unit != 1.0:
+                spike_data["retention time"] = spike_data["retention time"] * to_rt_unit
+                spike_data["predicted retention time"] = (
+                    spike_data["predicted retention time"] * to_rt_unit
+                )
 
             spike_data["Delta_to_expected_RT"] = (
                 spike_data["retention time"] - spike_data["predicted retention time"]
@@ -214,28 +219,30 @@ def build_filename_column(hdf5_file_names: List[str]) -> pd.DataFrame:
     return pd.DataFrame({"filename": hdf5_file_names})
 
 
-def build_single_value_column(metric: str, single_values: pd.DataFrame) -> pd.DataFrame:
-    """Build the column for one `TYPE_SINGLE` metric directly from the
-    already-in-memory `single_values` DataFrame - no I/O needed, since single
-    values are all read once up front (see `visualization_io.read_single_values`).
+def build_single_value_column(metric: str, single_values: pd.DataFrame, name: str) -> pd.DataFrame:
+    """Build the column `name` for one `TYPE_SINGLE` metric (by accession)
+    directly from the already-in-memory `single_values` DataFrame - no I/O
+    needed, since single values are all read once up front (see
+    `visualization_io.read_single_values`).
 
-    `startTime` gets special handling: each file's value is converted to a
-    proper timestamp independently, and a missing/invalid value blanks only
-    that file's row."""
-    if metric == "startTime":
+    The start time (`LOCAL:startTime`) gets special handling: each file's
+    value is converted to a proper timestamp independently, and a
+    missing/invalid value blanks only that file's row."""
+    if metric == "LOCAL:startTime":
         converted = []
-        for t in single_values["startTime"]:
+        for t in single_values[metric]:
             try:
                 converted.append(datetime.fromtimestamp(t, timezone.utc))
             except Exception:
                 converted.append(pd.NaT)
         s = pd.to_datetime(pd.Series(converted)).dt.tz_localize(None)
-        return pd.DataFrame({"startTime": s.values})
-    return pd.DataFrame({metric: single_values[metric].values})
+        return pd.DataFrame({name: s.values})
+    return pd.DataFrame({name: single_values[metric].values})
 
 
 def _build_metric_columns(
     metric: str,
+    name: str,
     metric_type: str,
     data: Any,
     hdf5_file_names: List[str],
@@ -252,6 +259,9 @@ def _build_metric_columns(
     every consumer - the summary table, the PCA feature tables, and/or a
     standalone figure - that needs it).
 
+    `metric` is the accession (selecting metric-specific handling), `name`
+    its `qc_short_name` (used for the column names).
+
     `filename` and `TYPE_SINGLE` metrics are NOT handled here - see
     `build_filename_column`/`build_single_value_column`, which need no data
     fetch at all.
@@ -261,21 +271,15 @@ def _build_metric_columns(
     if metric_type == TYPE_ARRAY:
         if not data:
             raise ValueError(f"metric '{metric}' not present in any file")
-        return _build_wide_from_arrays(metric, hdf5_file_names, data, RT_unit)
+        return _build_wide_from_arrays(metric, name, hdf5_file_names, data)
 
     if metric_type == TYPE_DATAFRAME:
         if not data:
             raise ValueError(f"metric '{metric}' not present in any file")
 
-        if metric in (
-            "base_peak_intensity_maxima_per_time_range",
-            "total_ion_current_maxima_per_time_ranges",
-        ):
-            col = (
-                "base peak intensity"
-                if metric == "base_peak_intensity_maxima_per_time_range"
-                else "total ion current"
-            )
+        # base_peak_intensity_maxima_per_time_range / total_ion_current_maxima_per_time_ranges
+        if metric in ("MS:4000203", "MS:4000205"):
+            col = "base peak intensity" if metric == "MS:4000203" else "total ion current"
             values = []
             for file in hdf5_file_names:
                 if file not in data or col not in data[file].columns:
@@ -287,19 +291,19 @@ def _build_metric_columns(
                     logger.warning(
                         "Could not read '%s' from metric '%s' for file '%s' (%s).",
                         col,
-                        metric,
+                        name,
                         file,
                         exc,
                     )
                     values.append(np.nan)
-            return pd.DataFrame({metric: values})
+            return pd.DataFrame({name: values})
 
-        if metric == "spike_in_metrics":
+        if metric == "MS:4000213":  # spike_in_metrics
             return _build_spike_in_table(
                 hdf5_file_names, data, RT_unit, spike_ins_table, spikein_columns
             )
 
-        return _build_wide_from_dataframes(metric, hdf5_file_names, data)
+        return _build_wide_from_dataframes(name, hdf5_file_names, data)
 
     raise ValueError(f"unknown metric type '{metric_type}' for metric '{metric}'")
 
