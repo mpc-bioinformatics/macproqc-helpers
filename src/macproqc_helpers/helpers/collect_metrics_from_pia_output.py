@@ -1,4 +1,5 @@
 import argparse
+import csv
 import io
 import math
 import re
@@ -55,11 +56,16 @@ def read_mztab_software(mztab: str) -> List[Dict[str, str]]:
         for line in f:
             match = MZTAB_SOFTWARE_REGEX.fullmatch(line)
             if match:
-                # the version (last element) may contain commas
-                fields = [field.strip() for field in match.group(1).split(",", 3)]
-                if len(fields) == 4 and fields[2]:
+                # fields with commas are quoted (e.g. the name), but the version (last element)
+                # may also contain unquoted commas
+                fields = next(csv.reader([match.group(1)], skipinitialspace=True))
+                if len(fields) >= 4 and fields[2].strip():
                     software.append(
-                        {"accession": fields[1], "name": fields[2], "version": fields[3]}
+                        {
+                            "accession": fields[1].strip(),
+                            "name": fields[2].strip(),
+                            "version": ", ".join(fields[3:]).strip(),
+                        }
                     )
     return software
 
