@@ -694,16 +694,10 @@ def collect(args: argparse.Namespace) -> None:
             ms1_ms2_rt_tic = sorted(zip(ms1_rt + ms2_rt, ms1_tic + ms2_tic), key=lambda x: x[0])
             ms1_ms2_rt = [x[0] for x in ms1_ms2_rt_tic]
             ms1_ms2_tic = [x[1] for x in ms1_ms2_rt_tic]
-            cummulative_tics_up_to_ms1_ms2 = []
-            for i in range(1, len(ms1_ms2_rt)):
-                cummulative_tics_up_to_ms1_ms2.append(
-                    sum(ms1_ms2_tic[0:i])  # Get the sum of tics up to a point
-                )
-
-            # Normalize data between 0 and 1
-            np_cummulative_tics_up_to_ms1_ms2 = np.array(cummulative_tics_up_to_ms1_ms2)
+            # The sum of TICs up to (and including) each spectrum, normalized between 0 and 1
+            cummulative_tics_up_to_ms1_ms2 = np.cumsum(ms1_ms2_tic, dtype=np.float64)
             np_cummulative_tics_up_to_ms1_ms2_relative = (
-                np_cummulative_tics_up_to_ms1_ms2 / cummulative_tics_up_to_ms1_ms2[-1]
+                cummulative_tics_up_to_ms1_ms2 / cummulative_tics_up_to_ms1_ms2[-1]
             )
 
             # Create Masks to bin data in 25% of TIC
