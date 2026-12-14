@@ -501,14 +501,18 @@ def collect(args: argparse.Namespace) -> None:
                 unit_name="intensity unit",
             )
 
-        # ... and up to set RT
-        break_on = base_peak_tic_up_to * 60
-        if break_on > 0:
-            for i in range(len(ms1_ms2_rt)):
-                if break_on < ms1_ms2_rt[i]:
-                    break
-        else:
-            i = len(ms1_ms2_rt) - 1
+        # ... and in the time range from the start of the run up to the set RT
+        range_duration = base_peak_tic_up_to * 60
+        if range_duration > 0:
+            in_range = np.asarray(ms1_ms2_rt) <= range_duration
+        else:  # the whole run, given by the duration -1
+            in_range = np.ones(len(ms1_ms2_rt), dtype=bool)
+            range_duration = -1
+        basepeaks_in_range = np.asarray(ms1_ms2_basepeaks, dtype=np.float64)[in_range]
+        tics_in_range = np.asarray(ms1_ms2_tic, dtype=np.float64)[in_range]
+        # NaN, if no spectrum is recorded in the time range
+        base_peak_intensity_range_max = basepeaks_in_range.max() if in_range.any() else np.nan
+        total_ion_current_range_max = tics_in_range.max() if in_range.any() else np.nan
 
         if want("MS:4000203"):
             mzhdf5.add_table_to_hdf5(
@@ -526,7 +530,7 @@ def collect(args: argparse.Namespace) -> None:
                     "UO:0000010 ! second",
                     "NCIT:C25330 ! Duration",
                 ],
-                column_data=[[base_peak_intensity_max], [0], [base_peak_tic_up_to * 60]],
+                column_data=[[base_peak_intensity_range_max], [0], [range_duration]],
                 column_types=["float64", "float64", "float64"],
             )
 
@@ -546,7 +550,7 @@ def collect(args: argparse.Namespace) -> None:
                     "UO:0000010 ! second",
                     "NCIT:C25330 ! Duration",
                 ],
-                column_data=[[total_ion_current_max], [0], [base_peak_tic_up_to * 60]],
+                column_data=[[total_ion_current_range_max], [0], [range_duration]],
                 column_types=["float64", "float64", "float64"],
             )
 
