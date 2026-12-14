@@ -265,8 +265,10 @@ def test_precursors_are_only_needed_for_the_precursor_charges(tmp_path):
     path = tmp_path / "no_precursor.mzML"
     pyopenms.MzMLFile().store(str(path), exp)
 
-    with pytest.raises(Exception, match="Unexpected number of precursors"):
-        _run_collect(str(path), tmp_path, accessions=["MS:4000063"])
+    # every precursor is counted: without any, the fractions are NaN
+    with _run_collect(str(path), tmp_path, accessions=["MS:4000063"]) as out:
+        fractions = out["MS:4000063 ! MS2_prec_charge_fraction"]["UO:0000191 ! fraction"]
+        assert np.isnan(fractions[...]).all()
 
     with _run_collect(str(path), tmp_path, accessions=DIA_ACCESSIONS) as out:
         # the MS2 spectrum without precursor is used (its TIC)

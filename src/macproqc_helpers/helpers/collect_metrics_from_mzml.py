@@ -295,8 +295,7 @@ def collect(args: argparse.Namespace) -> None:
                 unit_name="",
             )
 
-        # the precursors are only needed for the precursor charges (and DIA MS2 spectra
-        # may not have exactly one precursor)
+        # the precursors are only needed for the precursor charges
         want_precursors = want("MS:4000063")
 
         # Single streaming pass over all spectra (read once from disk, one
@@ -319,7 +318,6 @@ def collect(args: argparse.Namespace) -> None:
         ms2_rt = []  # This is the MS2-RT-BLOB
         ms2_tic = []  # This is the MS2-TIC-BLOB
         ms2_num_peaks = []
-        ms2_mz = []  # This is the MS2-MZ-BLOB (needed or the Ion-Map)
 
         mz_min = math.inf
         mz_max = -math.inf
@@ -354,11 +352,9 @@ def collect(args: argparse.Namespace) -> None:
                 ms2_tic.append(tic_i)
                 ms2_num_peaks.append(npeaks)
                 if want_precursors:
-                    precs = spectrum.getPrecursors()
-                    if len(precs) != 1:
-                        raise Exception("Unexpected number of precursors in a MS2-Spectrum")
-                    ms2_mz.append(precs[0].getMZ())
-                    num_ms2_prec_charges[precs[0].getCharge()] += 1
+                    # every precursor counts (DIA MS2 spectra may have none or several)
+                    for precursor in spectrum.getPrecursors():
+                        num_ms2_prec_charges[precursor.getCharge()] += 1
 
         # the areas under the TIC chromatograms of MS1 and MS2 (the short names are kept for
         # compatibility with earlier HDF5 files, in which these were the plain sums of the TICs)
@@ -419,18 +415,19 @@ def collect(args: argparse.Namespace) -> None:
             )
 
         if want("MS:4000063"):
-            prec_unknown = (
-                0.0 if 0 not in num_ms2_prec_charges else num_ms2_prec_charges[0] / num_ms2_spectra
-            )
-            precz_more = 0
-            for key in num_ms2_prec_charges.keys():
-                if key > report_up_to_charge:
-                    precz_more += num_ms2_prec_charges[key]
-            prec_charge_list = [
-                num_ms2_prec_charges[i] / num_ms2_spectra for i in range(1, report_up_to_charge + 1)
-            ]
             ### for now, unknown charge states are reported as 0 (although it is not mentioned in the ontology)
-            prec_charge_list = [prec_unknown] + prec_charge_list + [precz_more / num_ms2_spectra]
+            prec_charge_counts = [
+                num_ms2_prec_charges[z] for z in range(0, report_up_to_charge + 1)
+            ]
+            prec_charge_counts.append(
+                sum(n for z, n in num_ms2_prec_charges.items() if z > report_up_to_charge)
+            )
+            # the fractions of all MS2 precursors (NaN without any, e.g. without MS2 spectra)
+            num_ms2_precursors = sum(num_ms2_prec_charges.values())
+            prec_charge_list = [
+                n / num_ms2_precursors if num_ms2_precursors else math.nan
+                for n in prec_charge_counts
+            ]
             mzhdf5.add_table_to_hdf5(
                 f=out_h5,
                 qc_acc="MS:4000063",
@@ -664,9 +661,10 @@ def collect(args: argparse.Namespace) -> None:
 
         if want("MS:4000185"):
             ### Calculate the difference in RT between 25%, 50%, 75% and 100% of data (relative) (RT-MS2_Q1-4)
-            rt_ms2_q25_temp = np.quantile(ms2_rt, 0.25)
-            rt_ms2_q50_temp = np.quantile(ms2_rt, 0.50)
-            rt_ms2_q75_temp = np.quantile(ms2_rt, 0.75)
+            # (NaN without MS2 spectra)
+            rt_ms2_q25_temp = np.quantile(ms2_rt, 0.25) if ms2_rt else np.nan
+            rt_ms2_q50_temp = np.quantile(ms2_rt, 0.50) if ms2_rt else np.nan
+            rt_ms2_q75_temp = np.quantile(ms2_rt, 0.75) if ms2_rt else np.nan
 
             rt_ms2_q025 = (rt_ms2_q25_temp - RT_first) / rt_duration
             rt_ms2_q050 = (rt_ms2_q50_temp - rt_ms2_q25_temp) / rt_duration
@@ -791,16 +789,17 @@ def collect(args: argparse.Namespace) -> None:
                 ),
                 value=(ms1_density_q25, ms1_density_q50, ms1_density_q75),
                 value_shape=(3,),
-                value_type="uint64",
+                value_type="float64",  # the quantiles are interpolated
                 unit_accession="UO:0000189",
                 unit_name="count unit",
             )
 
         if want("MS:4000062"):
+            # (NaN without MS2 spectra)
             ms2_num_peaks = sorted(ms2_num_peaks)
-            ms2_density_q25 = np.quantile(ms2_num_peaks, 0.25)
-            ms2_density_q50 = np.quantile(ms2_num_peaks, 0.50)
-            ms2_density_q75 = np.quantile(ms2_num_peaks, 0.75)
+            ms2_density_q25 = np.quantile(ms2_num_peaks, 0.25) if ms2_num_peaks else np.nan
+            ms2_density_q50 = np.quantile(ms2_num_peaks, 0.50) if ms2_num_peaks else np.nan
+            ms2_density_q75 = np.quantile(ms2_num_peaks, 0.75) if ms2_num_peaks else np.nan
 
             mzhdf5.add_entry_to_hdf5(
                 f=out_h5,
@@ -814,7 +813,7 @@ def collect(args: argparse.Namespace) -> None:
                 ),
                 value=(ms2_density_q25, ms2_density_q50, ms2_density_q75),
                 value_shape=(3,),
-                value_type="uint64",
+                value_type="float64",  # the quantiles are interpolated
                 unit_accession="UO:0000189",
                 unit_name="count unit",
             )
