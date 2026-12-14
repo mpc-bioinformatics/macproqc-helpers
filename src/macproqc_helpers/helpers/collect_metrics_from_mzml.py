@@ -641,10 +641,10 @@ def collect(args: argparse.Namespace) -> None:
             rt_ms1_q50_temp = np.quantile(ms1_rt, 0.50)
             rt_ms1_q75_temp = np.quantile(ms1_rt, 0.75)
 
-            rt_ms1_q025 = (rt_ms1_q25_temp - 0) / rt_duration
+            rt_ms1_q025 = (rt_ms1_q25_temp - RT_first) / rt_duration
             rt_ms1_q050 = (rt_ms1_q50_temp - rt_ms1_q25_temp) / rt_duration
             rt_ms1_q075 = (rt_ms1_q75_temp - rt_ms1_q50_temp) / rt_duration
-            rt_ms1_q100 = (rt_duration - rt_ms1_q75_temp) / rt_duration
+            rt_ms1_q100 = (RT_last - rt_ms1_q75_temp) / rt_duration
 
             mzhdf5.add_entry_to_hdf5(
                 f=out_h5,
@@ -668,10 +668,10 @@ def collect(args: argparse.Namespace) -> None:
             rt_ms2_q50_temp = np.quantile(ms2_rt, 0.50)
             rt_ms2_q75_temp = np.quantile(ms2_rt, 0.75)
 
-            rt_ms2_q025 = (rt_ms2_q25_temp - 0) / rt_duration
+            rt_ms2_q025 = (rt_ms2_q25_temp - RT_first) / rt_duration
             rt_ms2_q050 = (rt_ms2_q50_temp - rt_ms2_q25_temp) / rt_duration
             rt_ms2_q075 = (rt_ms2_q75_temp - rt_ms2_q50_temp) / rt_duration
-            rt_ms2_q100 = (rt_duration - rt_ms2_q75_temp) / rt_duration
+            rt_ms2_q100 = (RT_last - rt_ms2_q75_temp) / rt_duration
 
             mzhdf5.add_entry_to_hdf5(
                 f=out_h5,
