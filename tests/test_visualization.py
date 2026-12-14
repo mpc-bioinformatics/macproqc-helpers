@@ -24,6 +24,7 @@ from macproqc_helpers.helpers.visualization_io import read_single_values
 from macproqc_helpers.helpers.visualization_registry import (
     DIA_METRICS,
     get_or_update_metric_registry,
+    time_unit_factor,
 )
 from macproqc_helpers.utils import obo
 
@@ -151,22 +152,47 @@ def _rescale_time_metric(hdf5_path: str, accession: str, factor: float, unit: st
         f[key].attrs["unit_accession"] = unit
 
 
-@pytest.mark.parametrize("rt_unit, to_rt_unit", [("sec", 1.0), ("min", 1 / 60)])
+@pytest.mark.parametrize(
+    "accession, unit, rt_unit, factor",
+    [
+        ("MS:4000067", "UO:0000028", "sec", 0.001),  # millisecond
+        ("MS:4000067", "UO:0000032", "min", 60.0),  # hour
+        ("MS:4000067", "UO:0000010", "ms", 1000.0),  # second
+        ("MS:4000067", "UO:0000031", "h", 1 / 60),  # minute
+        ("MS:4000070", "", "min", 1 / 60),  # RT range without unit: seconds
+        ("MS:4000059", "UO:0000189", "sec", None),  # not a unit of time
+    ],
+)
+def test_time_unit_factor(accession, unit, rt_unit, factor):
+    result = time_unit_factor(accession, unit, rt_unit)
+    if factor is None:
+        assert result is None
+    else:
+        assert result == pytest.approx(factor)
+
+
+@pytest.mark.parametrize(
+    "rt_unit, to_rt_unit", [("ms", 1000.0), ("sec", 1.0), ("min", 1 / 60), ("h", 1 / 3600)]
+)
 def test_time_unit_per_file(tmp_path, rt_unit, to_rt_unit):
     """Each file's own unit of time is converted, not only the first file's (in the registry)."""
-    files = [_dia_hdf5(tmp_path, "run_a"), _dia_hdf5(tmp_path, "run_b")]
-    # the second file has the RT quantiles (array) in seconds, the run duration (single) in minutes
+    files = [_dia_hdf5(tmp_path, f"run_{i}") for i in "abc"]
+    # the RT quantiles (array) are given in minutes, the run duration (single) in seconds;
+    # the second file has them in seconds and minutes, the third in milliseconds and hours
     _rescale_time_metric(files[1], "MS:4000190", 60.0, "UO:0000010")
     _rescale_time_metric(files[1], "MS:4000067", 1 / 60, "UO:0000031")
+    _rescale_time_metric(files[2], "MS:4000190", 60_000.0, "UO:0000028")
+    _rescale_time_metric(files[2], "MS:4000067", 1 / 3600, "UO:0000032")
 
     table = _table(_visualize(files, tmp_path, "-RT_unit", rt_unit))
+    with h5py.File(files[0], "r") as f:
+        (key,) = [k for k in f.keys() if k.split(" ! ")[0] == "MS:4000067"]
+        run_duration = float(f[key][...].ravel()[0])
     for column, value in [
         ("MS1_TIC_quantile_RT_1", 13.7779983218667 * 60),
-        ("MS_run_duration", None),
+        ("MS_run_duration", run_duration),
     ]:
-        assert table[column][0] == pytest.approx(table[column][1]), column
-        if value is not None:
-            assert table[column][0] == pytest.approx(value * to_rt_unit), column
+        np.testing.assert_allclose(table[column], value * to_rt_unit, rtol=1e-12, err_msg=column)
 
 
 def test_visualize_dia(tmp_path):

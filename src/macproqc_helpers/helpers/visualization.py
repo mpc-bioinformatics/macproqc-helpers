@@ -53,9 +53,11 @@ Architecture
   orchestrator that reads/derives the small pieces of data it needs (single
   values + the registry), drives `_process_group_metrics`, and calls out to
   the per-figure functions with whatever data they need already fetched.
-- Single and array metrics given in a unit of time (second or minute, by
-  their `unit_accession`) are converted into `-RT_unit` while reading, by the
-  unit given in each file (producers may differ in it).
+- Single and array metrics given in a unit of time (millisecond, second,
+  minute or hour, by their `unit_accession`) are converted into `-RT_unit`
+  while reading, by the unit given in each file (producers may differ in it).
+  The plots and the spike-in table convert their retention times by
+  `rt_unit_factor` as well.
 - Missing metrics never abort the run: if a metric is missing from a
   specific file, that file is skipped (with a warning) for that particular
   plot/table row; if a metric is missing from *all* files, its figure is not
@@ -97,6 +99,7 @@ from macproqc_helpers.helpers.visualization_registry import (
     DEFAULT_PCA_ALL_EXTRA_METRICS,
     DEFAULT_PCA_RAW_METRICS,
     DEFAULT_SUMMARY_TABLE_METRICS,
+    RT_UNITS,
     TYPE_ARRAY,
     TYPE_DATAFRAME,
     TYPE_SINGLE,
@@ -153,8 +156,9 @@ def argparse_setup(subparsers: argparse._SubParsersAction):
     )  ### TODO: input table with group information
     parser.add_argument(
         "-RT_unit",
-        help="Unit of the retention time, either sec for seconds or min for minutes.",
-        choices=["sec", "min"],
+        help="Unit of the retention time: ms (milliseconds), sec (seconds), min (minutes) "
+        "or h (hours).",
+        choices=list(RT_UNITS),
         default="sec",
     )
     parser.add_argument(

@@ -14,7 +14,11 @@ import h5py
 import numpy as np
 import pandas as pd
 
-from macproqc_helpers.helpers.visualization_registry import TYPE_ARRAY, TYPE_DATAFRAME
+from macproqc_helpers.helpers.visualization_registry import (
+    TYPE_ARRAY,
+    TYPE_DATAFRAME,
+    rt_unit_factor,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -139,9 +143,13 @@ def _build_spike_in_table(
             # a negative retention time (-1) marks a spike-in without any XIC signal
             spike_data.loc[spike_data["retention time"] < 0, "retention time"] = np.nan
 
-            if RT_unit == "min":
-                spike_data["retention time"] = spike_data["retention time"] / 60
-                spike_data["predicted retention time"] = spike_data["predicted retention time"] / 60
+            # both retention times are given in seconds
+            to_rt_unit = rt_unit_factor(1.0, RT_unit)
+            if to_rt_unit != 1.0:
+                spike_data["retention time"] = spike_data["retention time"] * to_rt_unit
+                spike_data["predicted retention time"] = (
+                    spike_data["predicted retention time"] * to_rt_unit
+                )
 
             spike_data["Delta_to_expected_RT"] = (
                 spike_data["retention time"] - spike_data["predicted retention time"]

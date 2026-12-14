@@ -30,11 +30,24 @@ from macproqc_helpers.helpers.visualization_io import (
     read_dataframe_metric_single_file,
     read_group_columns,
 )
+from macproqc_helpers.helpers.visualization_registry import rt_unit_factor
 from macproqc_helpers.helpers.visualization_tables import relabel_category_extremes
 
 pio.renderers.default = "png"
 
 logger = logging.getLogger(__name__)
+
+
+def _to_rt_unit(values, seconds_per_unit: float, args: argparse.Namespace):
+    """Retention times given in a unit of `seconds_per_unit` seconds, converted
+    into `args.RT_unit` (unchanged if that is the same unit)."""
+    factor = rt_unit_factor(seconds_per_unit, args.RT_unit)
+    return values if factor == 1.0 else values * factor
+
+
+def _rt_axis_title(args: argparse.Namespace) -> str:
+    """The axis title of all retention time axes, in `args.RT_unit`."""
+    return f"Retention Time ({args.RT_unit})"
 
 
 @contextmanager
@@ -166,16 +179,13 @@ def plot_tic_overlay(
 
     tic_df = pd.concat(frames, ignore_index=True)
 
-    if args.RT_unit == "min":
-        tic_df["second"] = tic_df["second"] / 60
+    tic_df["second"] = _to_rt_unit(tic_df["second"], 1.0, args)
 
     fig = px.line(tic_df, x="second", y="total ion current", color="filename", title=title)
     fig.update_traces(line=dict(width=0.5))
     fig.update_yaxes(exponentformat="E")
     _apply_barplot_layout(fig, args)
-    fig.update_layout(
-        xaxis_title="Retention Time (sec)" if args.RT_unit == "sec" else "Retention Time (min)"
-    )
+    fig.update_layout(xaxis_title=_rt_axis_title(args))
 
     save_figure(fig, output_path, "fig04_MS1_TIC_overlay", args)
 
@@ -398,8 +408,7 @@ def plot_ms1_maps(
                 df_map = df_map.copy()
                 df_map["log_intensity"] = np.log10(df_map["intensity"])
 
-                if args.RT_unit == "min":
-                    df_map["retention_time"] = df_map["retention_time"] / 60
+                df_map["retention_time"] = _to_rt_unit(df_map["retention_time"], 1.0, args)
 
                 fig, ax = plt.subplots(figsize=(15, 6))
                 points = ax.scatter(
@@ -413,9 +422,7 @@ def plot_ms1_maps(
                 fig.set_figheight(int(args.height_ionmaps))
                 fig.set_figwidth(int(args.width_ionmaps))
 
-                ax.set_xlabel(
-                    "retention time (sec)" if args.RT_unit == "sec" else "retention time (min)"
-                )
+                ax.set_xlabel(_rt_axis_title(args))
                 ax.set_ylabel("m/z")
                 ax.set_title(fname)
                 if args.fig_show:
@@ -462,16 +469,15 @@ def plot_pump_pressure(
         return
 
     df_long = pd.concat(frames, ignore_index=True)
-    # x-axis data for pump pressure are in minutes, convert to seconds if necessary
-    if args.RT_unit == "sec":
-        df_long["retention time"] = df_long["retention time"] * 60
+    # x-axis data for pump pressure are in minutes
+    df_long["retention time"] = _to_rt_unit(df_long["retention time"], 60.0, args)
 
     fig = px.line(df_long, x="retention time", y="pressure unit", color="filename", title=title)
     fig.update_traces(line=dict(width=0.5))
     fig.update_yaxes(exponentformat="E")
     _apply_barplot_layout(fig, args)
     fig.update_layout(yaxis_title="Pump pressure")
-    fig.update_layout(xaxis_title="Time (sec)" if args.RT_unit == "sec" else "Time (min)")
+    fig.update_layout(xaxis_title=_rt_axis_title(args))
 
     save_figure(fig, output_path, "fig14_Pump_pressure", args)
 
@@ -597,8 +603,6 @@ def plot_additional_headers(
         "EXTRA_LM mz-Correction (ppm),LM Correction",
     }
     needs_ms1_filter = any(h in ms1_filtered_headers for h in plot_headers)
-    # factor converting seconds into the requested RT unit
-    to_rt_unit = 1.0 if args.RT_unit == "sec" else 1.0 / 60.0
 
     # Read every needed column for each file once (file-outer, header-inner);
     # the file's time column is converted to the requested RT unit right away.
@@ -614,7 +618,9 @@ def plot_additional_headers(
             values = read_group_columns(path, full_key_by_file[fname], wanted)
             time_values = values.pop(time_header)
             if time_values is not None:
-                time_values = time_values.astype(float) * time_headers[time_header] * to_rt_unit
+                time_values = _to_rt_unit(
+                    time_values.astype(float), time_headers[time_header], args
+                )
             values["__time__"] = time_values
             data_by_file[fname] = values
 
@@ -658,7 +664,7 @@ def plot_additional_headers(
         fig.update_yaxes(exponentformat="E")
         _apply_barplot_layout(fig, args)
         fig.update_layout(yaxis_title=display_header)
-        fig.update_layout(xaxis_title="Time (sec)" if args.RT_unit == "sec" else "Time (min)")
+        fig.update_layout(xaxis_title=_rt_axis_title(args))
 
         os.makedirs(subfolder, exist_ok=True)
         basename = os.path.join("fig16_additional_headers", re.sub(r"\W+", "", display_header))
@@ -704,9 +710,10 @@ def plot_bruker_calibrants(
             mz_tmp = row["calibrant_mz"]
             mobility_tmp = row["calibrant_mobility"]
 
-            # rt is given in seconds here, convert to minutes if necessary
-            if args.RT_unit == "min":
-                df_tmp["observed_calibrant_rt"] = df_tmp["observed_calibrant_rt"] / 60
+            # rt is given in seconds here
+            df_tmp["observed_calibrant_rt"] = _to_rt_unit(
+                df_tmp["observed_calibrant_rt"], 1.0, args
+            )
 
             title_tmp = f"Calibrant {i} m/z: {mz_tmp}, ion mobility: {mobility_tmp}"
 
@@ -720,9 +727,7 @@ def plot_bruker_calibrants(
             fig_mz.update_traces(line=dict(width=0.5))
             fig_mz.add_hline(y=mz_tmp)
             _apply_barplot_layout(fig_mz, args)
-            fig_mz.update_layout(
-                xaxis_title="Time (sec)" if args.RT_unit == "sec" else "Time (min)"
-            )
+            fig_mz.update_layout(xaxis_title=_rt_axis_title(args))
             save_figure(
                 fig_mz,
                 output_path,
@@ -740,9 +745,7 @@ def plot_bruker_calibrants(
             fig_mobility.update_traces(line=dict(width=0.5))
             fig_mobility.add_hline(y=mobility_tmp)
             _apply_barplot_layout(fig_mobility, args)
-            fig_mobility.update_layout(
-                xaxis_title="Time (sec)" if args.RT_unit == "sec" else "Time (min)"
-            )
+            fig_mobility.update_layout(xaxis_title=_rt_axis_title(args))
             save_figure(
                 fig_mobility,
                 output_path,

@@ -130,7 +130,15 @@ DEFAULT_PCA_ALL_EXTRA_METRICS = [
 ]
 
 # Units of time (UO), in seconds
-_SECONDS_PER_TIME_UNIT = {"UO:0000010": 1.0, "UO:0000031": 60.0}
+_SECONDS_PER_TIME_UNIT = {
+    "UO:0000028": 0.001,  # millisecond
+    "UO:0000010": 1.0,  # second
+    "UO:0000031": 60.0,  # minute
+    "UO:0000032": 3600.0,  # hour
+}
+
+# The units of time for the output (-RT_unit), in seconds
+RT_UNITS = {"ms": 0.001, "sec": 1.0, "min": 60.0, "h": 3600.0}
 
 
 def _short_name(full_key: str) -> str:
@@ -349,10 +357,16 @@ def find_metric(registry: Dict[str, dict], token: str) -> str:
     return token
 
 
+def rt_unit_factor(seconds_per_unit: float, rt_unit: str) -> float:
+    """The factor converting values given in a unit of `seconds_per_unit`
+    seconds into `rt_unit` (one of `RT_UNITS`)."""
+    return seconds_per_unit / RT_UNITS[rt_unit]
+
+
 def time_unit_factor(accession: str, unit: str, rt_unit: str) -> Optional[float]:
-    """The factor converting a metric given in a unit of time (second or minute,
-    by its `unit_accession` in the file) into `rt_unit` ('sec' or 'min'); None
-    if the metric is not given in a unit of time. The retention time range
+    """The factor converting a metric given in a unit of time (millisecond,
+    second, minute or hour, by its `unit_accession` in the file) into `rt_unit`
+    (one of `RT_UNITS`); None if the metric is not given in a unit of time. The retention time range
     (MS:4000070) is in seconds, also if written without unit. The unit is
     taken per file, as files of different producers may differ in it."""
     if not unit and accession == "MS:4000070":
@@ -360,4 +374,4 @@ def time_unit_factor(accession: str, unit: str, rt_unit: str) -> Optional[float]
     seconds = _SECONDS_PER_TIME_UNIT.get(unit)
     if seconds is None:
         return None
-    return seconds if rt_unit == "sec" else seconds / 60.0
+    return rt_unit_factor(seconds, rt_unit)

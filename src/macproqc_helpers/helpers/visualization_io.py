@@ -51,7 +51,7 @@ def read_single_values(
     (one row per file, in the same order as `hdf5_paths`, one column per
     metric accession). Single values are cheap (scalars), so unlike
     arrays/dataframes they are all read once up front rather than lazily per
-    plot. If `rt_unit` ('sec' or 'min') is given, values in a unit of time are
+    plot. If `rt_unit` (one of `RT_UNITS`) is given, values in a unit of time are
     converted into it, by the unit given in each file."""
     single_accessions = [
         accession
@@ -104,7 +104,7 @@ def read_array_metric(
 ) -> Dict[str, np.ndarray]:
     """Read one array-type metric for every file, opening/closing each file
     one at a time. Files missing the metric are omitted (with a warning). If
-    `rt_unit` ('sec' or 'min') is given, values in a unit of time are
+    `rt_unit` (one of `RT_UNITS`) is given, values in a unit of time are
     converted into it, by the unit given in each file."""
     result: Dict[str, np.ndarray] = {}
     for path in hdf5_paths:
