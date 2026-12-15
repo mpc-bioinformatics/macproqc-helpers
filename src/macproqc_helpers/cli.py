@@ -16,7 +16,6 @@ from macproqc_helpers.helpers import (
     collect_metrics_from_thermo,
     collect_spikein_metrics,
     combine_hdf5_files,
-    convert_mztab_to_idxml,
     create_thermorawfileparser_xic_config,
     extract_xic_bruker,
     hdf5_to_mzqc,
@@ -57,7 +56,6 @@ def create_parser() -> argparse.ArgumentParser:
     collect_metrics_from_thermo.argparse_setup(subparsers)
     collect_spikein_metrics.argparse_setup(subparsers)
     combine_hdf5_files.argparse_setup(subparsers)
-    convert_mztab_to_idxml.argparse_setup(subparsers)
     create_thermorawfileparser_xic_config.argparse_setup(subparsers)
     extract_xic_bruker.argparse_setup(subparsers)
     hdf5_to_mzqc.argparse_setup(subparsers)
