@@ -291,6 +291,8 @@ def _process_group_metrics(
         "MS:4000063": ("charge state", "Unknown"),  # MS2_prec_charge_fraction
         "MS:4000209": ("charge state", None),  # PSM_charge_fractions
         "MS:4000215": ("number of missed cleavages", None),  # PSM_missed_cleavages_fractions
+        "MS:4000207": ("charge state", None),  # features_charges
+        "MS:4000208": ("charge state", None),  # ident_features_charge
     }
 
     # empty `-spikein_columns` -> keep every column of the spike-in dataframe
