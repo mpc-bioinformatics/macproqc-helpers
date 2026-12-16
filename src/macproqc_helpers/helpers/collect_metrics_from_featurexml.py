@@ -1,8 +1,7 @@
 import argparse
-import base64
-import os
-import zipfile
+import math
 from collections import defaultdict
+from typing import Dict, List
 
 import h5py
 import pyopenms
@@ -26,6 +25,17 @@ def argparse_setup(subparsers: argparse._SubParsersAction):
     )
 
     parser.set_defaults(func=collect_metrics_from_featurexml)
+
+
+def _charge_fractions(charge_counts: Dict[int, int], report_up_to_charge: int) -> List[float]:
+    """
+    The fractions of the features with the charge states 1 to `report_up_to_charge`, followed by
+    the fraction of all higher charge states. All fractions are NaN without any features.
+    """
+    num_features = sum(charge_counts.values())
+    counts = [charge_counts.get(z, 0) for z in range(1, report_up_to_charge + 1)]
+    counts.append(sum(n for z, n in charge_counts.items() if z > report_up_to_charge))
+    return [n / num_features if num_features else math.nan for n in counts]
 
 
 def collect_metrics_from_featurexml(args: argparse.Namespace) -> None:
@@ -53,15 +63,6 @@ def collect_metrics_from_featurexml(args: argparse.Namespace) -> None:
         if is_identified:
             total_num_ident_features += 1
             num_ident_features_charge[charge] += 1
-
-    zipfile.ZipFile("featurexml.zip", mode="w", compresslevel=9).write(
-        args.featurexml,
-        compress_type=zipfile.ZIP_DEFLATED,
-        compresslevel=9,
-        arcname=args.featurexml.split(os.sep)[-1],
-    )
-    with open("featurexml.zip", "rb") as fb:
-        _feature_str_bs64 = base64.b64encode(fb.read())
 
     with h5py.File(args.out_hdf5, "w") as out_h5:
         mzhdf5.add_entry_to_hdf5(
@@ -100,14 +101,6 @@ def collect_metrics_from_featurexml(args: argparse.Namespace) -> None:
         )
 
         report_up_to_charge = args.report_up_to_charge
-        charges_features_more = 0
-        for key in num_features_charge.keys():
-            if key > report_up_to_charge:
-                charges_features_more += num_features_charge[key]
-
-        charges_features_frac_list = [
-            num_features_charge[i] / total_num_features for i in range(1, report_up_to_charge + 1)
-        ] + [charges_features_more / total_num_features]
 
         mzhdf5.add_table_to_hdf5(
             f=out_h5,
@@ -122,20 +115,10 @@ def collect_metrics_from_featurexml(args: argparse.Namespace) -> None:
             column_names=["MS:1000041 ! charge state", "UO:0000191 ! fraction"],
             column_data=[
                 [int(i) for i in range(1, int(report_up_to_charge) + 2)],
-                charges_features_frac_list,
+                _charge_fractions(num_features_charge, report_up_to_charge),
             ],
             column_types=["uint64", "float64"],
         )
-
-        charges_features_id_more = 0
-        for key in num_ident_features_charge.keys():
-            if key > report_up_to_charge:
-                charges_features_id_more += num_ident_features_charge[key]
-
-        charges_features_id_frac_list = [
-            num_ident_features_charge[i] / total_num_ident_features
-            for i in range(1, report_up_to_charge + 1)
-        ] + [charges_features_id_more / total_num_ident_features]
 
         mzhdf5.add_table_to_hdf5(
             f=out_h5,
@@ -150,7 +133,7 @@ def collect_metrics_from_featurexml(args: argparse.Namespace) -> None:
             column_names=["MS:1000041 ! charge state", "UO:0000191 ! fraction"],
             column_data=[
                 [int(i) for i in range(1, int(report_up_to_charge) + 2)],
-                charges_features_id_frac_list,
+                _charge_fractions(num_ident_features_charge, report_up_to_charge),
             ],
             column_types=["uint64", "float64"],
         )
