@@ -8,6 +8,11 @@ from typing import Any, Dict, List
 
 from pyteomics import proforma
 
+from macproqc_helpers.utils.mzid import read_pia_psms
+
+# only PSMs with a smaller Comet expectation value are used
+MAX_EXPECTATION_VALUE = 0.01
+
 
 def argparse_setup(subparsers: argparse._SubParsersAction):
     """
@@ -27,6 +32,13 @@ def argparse_setup(subparsers: argparse._SubParsersAction):
         help="Optional identification results in mzTAB format. If given, the RTs of identified spike ins are fine-tuned. Can be given multiple times to use several files (e.g. for unlabelled and labelled searches).",
     )
     parser.add_argument(
+        "-mzid",
+        required=False,
+        default=None,
+        action="append",
+        help="Optional identification results in mzIdentML format, as exported by PIA on PSM level. Used like the files given by -mztab, both can be combined and given multiple times.",
+    )
+    parser.add_argument(
         "-xic_definition_json_out",
         required=True,
         help="The output file in JSON to be used with the ThermoRawFileParser XIC extraction (or compatible)",
@@ -35,7 +47,7 @@ def argparse_setup(subparsers: argparse._SubParsersAction):
         "-id_counts_out",
         required=False,
         default=None,
-        help="Output mappings of the sequences to number of identifications, if a sequence is not listed, there was no (valid) ID in the files provided by -mztab (or the file was not given at all)",
+        help="Output mappings of the sequences to number of identifications, if a sequence is not listed, there was no (valid) ID in the files provided by -mztab and -mzid (or no file was given at all)",
     )
     parser.set_defaults(func=create)
 
@@ -84,7 +96,7 @@ def create(args: argparse.Namespace):
 
     found_rts: Dict[str, List[float]] = dict()
 
-    # only tune identifications if any ID data is provided
+    # collect the RTs of the identified spike-ins, if any ID data is provided
     if args.mztab:
         for ident_file in args.mztab:
             with open(ident_file, encoding="utf-8") as in_ident_file:
@@ -115,23 +127,32 @@ def create(args: argparse.Namespace):
                     if line.startswith("PSM"):
                         cols = line.split("\t")
                         if cols[seq_idx] in seq_to_data:
-                            if score_idx > 1 and float(cols[score_idx]) < 0.01:
-                                # either cannot filter for score or it is below 0.01
+                            if score_idx > 1 and float(cols[score_idx]) < MAX_EXPECTATION_VALUE:
                                 if cols[seq_idx] not in found_rts:
                                     found_rts[cols[seq_idx]] = []
 
                                 found_rts[cols[seq_idx]].append(float(cols[rt_idx]))
 
-        # adjust the RTs of found identifications (over all given files)
-        for seq, vals in found_rts.items():
-            # take the mean of the IDs' RT as new center
-            new_rt = mean(set(vals)) / 60
+    if args.mzid:
+        for ident_file in args.mzid:
+            psms, _ = read_pia_psms(ident_file)
+            psms = psms[
+                psms["sequence"].isin(list(seq_to_data))
+                & (psms["comet_expectation_value"] < MAX_EXPECTATION_VALUE)
+            ]
+            for seq, rt in zip(psms["sequence"], psms["retention_time"]):
+                found_rts.setdefault(seq, []).append(rt)
 
-            # and as new tolerance the maximum of the given or the half diff between ID RTs (-> including all IDs)
-            new_tol = max((max(vals) - min(vals)) / 120, seq_to_data[seq]["rt_tol"])
+    # adjust the RTs of found identifications (over all given files)
+    for seq, vals in found_rts.items():
+        # take the mean of the IDs' RT as new center
+        new_rt = mean(set(vals)) / 60
 
-            seq_to_data[seq]["rt_start"] = new_rt - new_tol
-            seq_to_data[seq]["rt_end"] = new_rt + new_tol
+        # and as new tolerance the maximum of the given or the half diff between ID RTs (-> including all IDs)
+        new_tol = max((max(vals) - min(vals)) / 120, seq_to_data[seq]["rt_tol"])
+
+        seq_to_data[seq]["rt_start"] = new_rt - new_tol
+        seq_to_data[seq]["rt_end"] = new_rt + new_tol
 
     for _seq, data in seq_to_data.items():
         # if no ID was found and none given (rt_start < 0), measure from 0 to 9999
