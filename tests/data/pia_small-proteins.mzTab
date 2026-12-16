@@ -1,0 +1,36 @@
+MTD	mzTab-version	1.0
+MTD	mzTab-mode	Summary
+MTD	mzTab-type	Identification
+MTD	title	PIA export of ../in.pia.xml
+MTD	description	PIA export of ../in.pia.xml
+MTD	sample_processing[1]	[PSI-MS, MS:1001251, Trypsin, ]
+MTD	software[1]	[MS, MS:1002251, Comet, 2026.01 rev. 1 (e4f767c)]
+MTD	software[1]-setting[1]	fragment search tolerance plus value = 0.010000 dalton
+MTD	software[1]-setting[2]	fragment search tolerance minus value = 0.010000 dalton
+MTD	software[1]-setting[3]	parent search tolerance plus value = -10.000000 parts per million
+MTD	software[1]-setting[4]	parent search tolerance minus value = 10.000000 parts per million
+MTD	software[2]	[MS, MS:1002387, PIA, 1.5.9]
+MTD	software[2]-setting[1]	modifications are NOT taken into account for peptide distinction
+MTD	software[2]-setting[2]	applied filter protein_q_value_filter less_equal 0.01
+MTD	software[2]-setting[3]	applied filter protein_accessions_filter not regex_only DECOY_.*
+MTD	protein_search_engine_score[1]	[MS, MS:1002394, PIA:protein score, ]
+MTD	psm_search_engine_score[1]	[MS, MS:1002355, PSM-level FDRScore, ]
+MTD	psm_search_engine_score[2]	[MS, MS:1001121, number of matched peaks, ]
+MTD	psm_search_engine_score[3]	[MS, MS:1002252, Comet:xcorr, ]
+MTD	psm_search_engine_score[4]	[MS, MS:1002253, Comet:deltacn, ]
+MTD	psm_search_engine_score[5]	[MS, MS:1002255, Comet:spscore, ]
+MTD	psm_search_engine_score[6]	[MS, MS:1002256, Comet:sprank, ]
+MTD	psm_search_engine_score[7]	[MS, MS:1002257, Comet:expectation value, ]
+MTD	fixed_mod[1]	[UNIMOD, UNIMOD:4, Carbamidomethyl, ]
+MTD	fixed_mod[1]-site	C
+MTD	variable_mod[1]	[UNIMOD, UNIMOD:35, Oxidation, ]
+MTD	variable_mod[1]-site	M
+MTD	ms_run[1]-format	[PSI-MS, MS:1000584, mzML file, ]
+MTD	ms_run[1]-location	file:LFQ_Orbitrap_DDA_Human_01.mzML
+MTD	ms_run[1]-id_format	[PSI-MS, MS:1001530, mzML unique identifier, ]
+
+PRH	accession	description	taxid	species	database	database_version	search_engine	best_search_engine_score[1]	reliability	num_psms_ms_run[1]	num_peptides_distinct_ms_run[1]	ambiguity_members	modifications	protein_coverage	opt_global_cv_MS:1002364_protein-level_local_FDR	opt_global_cv_MS:1002373_protein_group-level_q-value	opt_global_cv_MS:1001097_distinct_peptide_sequences	opt_global_number_of_psms	opt_global_number_of_spectra
+PRT	P49327	null	null	null	UP000005640_sprot_Cntmns_irt_spikes-2026_03_decoy.fasta	null	[MS, MS:1002387, PIA, 1.5.9]	726.7976878736456	1	220	94	null	null	null	0.0	0.0	94	221	221
+PRT	P21333	null	null	null	UP000005640_sprot_Cntmns_irt_spikes-2026_03_decoy.fasta	null	[MS, MS:1002387, PIA, 1.5.9]	702.2153916000194	1	181	95	null	null	null	0.0	0.0	95	182	182
+PRT	P07437	null	null	null	UP000005640_sprot_Cntmns_irt_spikes-2026_03_decoy.fasta	null	[MS, MS:1002387, PIA, 1.5.9]	259.1918646624837	1	346	24	Cont_Q2KJD0	null	null	0.0	0.0	24	347	347
+PRT	Q4V321	null	null	null	UP000005640_sprot_Cntmns_irt_spikes-2026_03_decoy.fasta	null	[MS, MS:1002387, PIA, 1.5.9]	24.135866609001635	1	22	2	Q13066,Q6NT46,Q9UEU5	null	null	0.0	0.0	2	23	23

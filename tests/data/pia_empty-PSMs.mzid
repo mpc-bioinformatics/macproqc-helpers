@@ -1,0 +1,195 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<MzIdentML xmlns="http://psidev.info/psi/pi/mzIdentML/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="PIAExport for PSMs" version="1.1.0" xsi:schemaLocation="http://psidev.info/psi/pi/mzIdentML/1.1 http://www.psidev.info/files/mzIdentML1.1.0.xsd" creationDate="2026-12-15T17:26:29">
+  <cvList>
+    <cv fullName="PSI-MS" version="3.86.2" uri="https://raw.githubusercontent.com/HUPO-PSI/psi-ms-CV/master/psi-ms.obo" id="PSI-MS" />
+    <cv fullName="UNIMOD" uri="http://www.unimod.org/obo/unimod.obo" id="UNIMOD" />
+    <cv fullName="Unit Ontology" uri="https://raw.githubusercontent.com/bio-ontology-research-group/unit-ontology/master/unit.obo" id="UO" />
+  </cvList>
+  <AnalysisSoftwareList>
+    <AnalysisSoftware version="1.5.9" id="software_PIA" name="PIA">
+      <SoftwareName>
+        <cvParam cvRef="PSI-MS" accession="MS:1002387" name="PIA" />
+      </SoftwareName>
+    </AnalysisSoftware>
+    <AnalysisSoftware version="2026.01 rev. 1 (e4f767c)" id="software_1" name="Comet">
+      <SoftwareName>
+        <cvParam cvRef="PSI-MS" accession="MS:1002251" name="Comet" value="" />
+      </SoftwareName>
+    </AnalysisSoftware>
+  </AnalysisSoftwareList>
+  <SequenceCollection>
+  </SequenceCollection>
+  <AnalysisCollection>
+    <SpectrumIdentification spectrumIdentificationProtocol_ref="identProtocol_1_1" spectrumIdentificationList_ref="spectrum_identification_list" id="specIdent_1_1">
+      <InputSpectra spectraData_ref="spectraData_1" />
+      <SearchDatabaseRef searchDatabase_ref="searchDB_1" />
+    </SpectrumIdentification>
+  </AnalysisCollection>
+  <AnalysisProtocolCollection>
+    <SpectrumIdentificationProtocol analysisSoftware_ref="software_1" id="identProtocol_1_1">
+      <SearchType>
+        <cvParam cvRef="PSI-MS" accession="MS:1001083" name="ms-ms search" />
+      </SearchType>
+      <AdditionalSearchParams>
+        <cvParam cvRef="PSI-MS" accession="MS:1001211" name="parent mass type mono" />
+        <cvParam cvRef="PSI-MS" accession="MS:1001256" name="fragment mass type mono" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002495" name="no special processing" />
+        <userParam name="# comet_version" value="2026.01 rev. 1" />
+        <userParam name="activation_method" value="ALL" />
+        <userParam name="add_A_alanine" value="0.000000" />
+        <userParam name="add_B_user_amino_acid" value="0.000000" />
+        <userParam name="add_C_cysteine" value="57.021464" />
+        <userParam name="add_Cterm_peptide" value="0.000000" />
+        <userParam name="add_Cterm_protein" value="0.000000" />
+        <userParam name="add_D_aspartic_acid" value="0.000000" />
+        <userParam name="add_E_glutamic_acid" value="0.000000" />
+        <userParam name="add_F_phenylalanine" value="0.000000" />
+        <userParam name="add_G_glycine" value="0.000000" />
+        <userParam name="add_H_histidine" value="0.000000" />
+        <userParam name="add_I_isoleucine" value="0.000000" />
+        <userParam name="add_J_user_amino_acid" value="0.000000" />
+        <userParam name="add_K_lysine" value="0.000000" />
+        <userParam name="add_L_leucine" value="0.000000" />
+        <userParam name="add_M_methionine" value="0.000000" />
+        <userParam name="add_N_asparagine" value="0.000000" />
+        <userParam name="add_Nterm_peptide" value="0.000000" />
+        <userParam name="add_Nterm_protein" value="0.000000" />
+        <userParam name="add_O_pyrrolysine" value="0.000000" />
+        <userParam name="add_P_proline" value="0.000000" />
+        <userParam name="add_Q_glutamine" value="0.000000" />
+        <userParam name="add_R_arginine" value="0.000000" />
+        <userParam name="add_S_serine" value="0.000000" />
+        <userParam name="add_T_threonine" value="0.000000" />
+        <userParam name="add_U_selenocysteine" value="0.000000" />
+        <userParam name="add_V_valine" value="0.000000" />
+        <userParam name="add_W_tryptophan" value="0.000000" />
+        <userParam name="add_X_user_amino_acid" value="0.000000" />
+        <userParam name="add_Y_tyrosine" value="0.000000" />
+        <userParam name="add_Z_user_amino_acid" value="0.000000" />
+        <userParam name="allowed_missed_cleavage" value="2" />
+        <userParam name="clear_mz_range" value="0.000000 0.000000" />
+        <userParam name="clip_nterm_methionine" value="0" />
+        <userParam name="database_name" value="yeast_UPS_decoy.fasta" />
+        <userParam name="decoy_prefix" value="DECOY_" />
+        <userParam name="decoy_search" value="0" />
+        <userParam name="digest_mass_range" value="600.000000 5000.000000" />
+        <userParam name="equal_I_and_L" value="0" />
+        <userParam name="fragment_bin_offset" value="0.000000" />
+        <userParam name="fragment_bin_tol" value="0.200000" />
+        <userParam name="isotope_error" value="2" />
+        <userParam name="mass_offsets" value="" />
+        <userParam name="max_duplicate_proteins" value="-1" />
+        <userParam name="max_fragment_charge" value="3" />
+        <userParam name="max_precursor_charge" value="6" />
+        <userParam name="max_variable_mods_in_peptide" value="5" />
+        <userParam name="min_precursor_charge" value="1" />
+        <userParam name="minimum_intensity" value="0.000000" />
+        <userParam name="minimum_peaks" value="10" />
+        <userParam name="ms_level" value="2" />
+        <userParam name="num_enzyme_termini" value="2" />
+        <userParam name="num_output_lines" value="1" />
+        <userParam name="num_threads" value="4" />
+        <userParam name="output_mzidentmlfile" value="1" />
+        <userParam name="output_pepxmlfile" value="0" />
+        <userParam name="output_percolatorfile" value="0" />
+        <userParam name="output_sqtfile" value="0" />
+        <userParam name="output_txtfile" value="0" />
+        <userParam name="override_charge" value="0" />
+        <userParam name="peptide_length_range" value="5 50" />
+        <userParam name="peptide_mass_tolerance_lower" value="-20.000000" />
+        <userParam name="peptide_mass_tolerance_upper" value="20.000000" />
+        <userParam name="peptide_mass_units" value="2" />
+        <userParam name="percentage_base_peak" value="0.000000" />
+        <userParam name="precursor_charge" value="0 0" />
+        <userParam name="precursor_tolerance_type" value="1" />
+        <userParam name="remove_precursor_peak" value="0" />
+        <userParam name="remove_precursor_tolerance" value="1.500000" />
+        <userParam name="require_variable_mod" value="0" />
+        <userParam name="sample_enzyme_number" value="1" />
+        <userParam name="scan_range" value="0 0" />
+        <userParam name="search_enzyme2_number" value="0" />
+        <userParam name="search_enzyme_number" value="1" />
+        <userParam name="spectrum_batch_size" value="15000" />
+        <userParam name="theoretical_fragment_ions" value="0" />
+        <userParam name="use_A_ions" value="0" />
+        <userParam name="use_B_ions" value="1" />
+        <userParam name="use_C_ions" value="0" />
+        <userParam name="use_NL_ions" value="0" />
+        <userParam name="use_X_ions" value="0" />
+        <userParam name="use_Y_ions" value="1" />
+        <userParam name="use_Z1_ions" value="0" />
+        <userParam name="use_Z_ions" value="0" />
+        <userParam name="variable_mod01" value=" 15.9949 M 0 3 -1 0 0 0.0" />
+        <userParam name="variable_mod02" value=" 0.0 X 0 3 -1 0 0 0.0" />
+        <userParam name="variable_mod03" value=" 0.0 X 0 3 -1 0 0 0.0" />
+        <userParam name="variable_mod04" value=" 0.0 X 0 3 -1 0 0 0.0" />
+        <userParam name="variable_mod05" value=" 0.0 X 0 3 -1 0 0 0.0" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002495" name="no special processing" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002392" name="PIA:PSM sets created" value="false" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002390" name="PIA:FDRScore calculated" value="true" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002393" name="PIA:used top identifications for FDR" value="1" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002400" name="PIA:filter" value="psm_accessions_filter not regex_only DECOY_.*" />
+      </AdditionalSearchParams>
+      <ModificationParams>
+        <SearchModification fixedMod="true" massDelta="57.021465" residues="C">
+          <cvParam cvRef="UNIMOD" accession="UNIMOD:4" name="Carbamidomethyl" />
+        </SearchModification>
+        <SearchModification fixedMod="false" massDelta="15.9949" residues="M">
+          <cvParam cvRef="UNIMOD" accession="UNIMOD:35" name="Oxidation" />
+        </SearchModification>
+      </ModificationParams>
+      <Enzymes>
+        <Enzyme semiSpecific="false" missedCleavages="2" id="enzyme_1_1">
+          <SiteRegexp>((?&lt;=[KR])(?!P))</SiteRegexp>
+          <EnzymeName>
+            <cvParam cvRef="PSI-MS" accession="MS:1001251" name="Trypsin" />
+          </EnzymeName>
+        </Enzyme>
+      </Enzymes>
+      <FragmentTolerance>
+        <cvParam cvRef="PSI-MS" accession="MS:1001412" name="search tolerance plus value" value="0.100000" unitAccession="UO:0000221" unitName="dalton" unitCvRef="UO" />
+        <cvParam cvRef="PSI-MS" accession="MS:1001413" name="search tolerance minus value" value="0.100000" unitAccession="UO:0000221" unitName="dalton" unitCvRef="UO" />
+      </FragmentTolerance>
+      <ParentTolerance>
+        <cvParam cvRef="PSI-MS" accession="MS:1001412" name="search tolerance plus value" value="-20.000000" unitAccession="UO:0000169" unitName="parts per million" unitCvRef="UO" />
+        <cvParam cvRef="PSI-MS" accession="MS:1001413" name="search tolerance minus value" value="20.000000" unitAccession="UO:0000169" unitName="parts per million" unitCvRef="UO" />
+      </ParentTolerance>
+      <Threshold>
+        <cvParam cvRef="PSI-MS" accession="MS:1001494" name="no threshold" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="0.01" />
+      </Threshold>
+    </SpectrumIdentificationProtocol>
+  </AnalysisProtocolCollection>
+  <DataCollection>
+    <Inputs>
+      <SourceFile location="raw.pia.xml" id="sf_pia_xml" name="PIA-XML-file">
+        <ExternalFormatDocumentation>https://github.com/mpc-bioinformatics/pia</ExternalFormatDocumentation>
+        <FileFormat>
+          <cvParam cvRef="PSI-MS" accession="MS:1002388" name="PIA XML format" />
+        </FileFormat>
+      </SourceFile>
+      <SearchDatabase location="yeast_UPS_decoy.fasta" id="searchDB_1">
+        <FileFormat>
+          <cvParam cvRef="PSI-MS" accession="MS:1001348" name="FASTA format" />
+        </FileFormat>
+        <DatabaseName>
+          <userParam name="yeast_UPS_decoy.fasta" />
+        </DatabaseName>
+        <cvParam cvRef="PSI-MS" accession="MS:1001073" name="database type amino acid" />
+        <cvParam cvRef="PSI-MS" accession="MS:1001283" name="decoy DB accession regexp" value="DECOY_.*" />
+      </SearchDatabase>
+      <SpectraData location="sample_one_raw.mzML" id="spectraData_1">
+        <FileFormat>
+          <cvParam cvRef="PSI-MS" accession="MS:1000584" name="mzML file" />
+        </FileFormat>
+        <SpectrumIDFormat>
+          <cvParam cvRef="PSI-MS" accession="MS:1001530" name="mzML unique identifier" />
+        </SpectrumIDFormat>
+      </SpectraData>
+    </Inputs>
+    <AnalysisData>
+      <SpectrumIdentificationList id="spectrum_identification_list">
+</SpectrumIdentificationList>
+    </AnalysisData>
+  </DataCollection>
+</MzIdentML>
