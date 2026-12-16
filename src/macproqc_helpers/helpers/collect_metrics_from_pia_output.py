@@ -1,19 +1,17 @@
 import argparse
-import csv
 import io
 import math
-import re
-from typing import Dict, List
 
 import h5py
 import numpy as np
 import pandas as pd
 
 import macproqc_helpers.utils.hdf5 as mzhdf5
+from macproqc_helpers.utils.mzid import read_pia_psms
 from macproqc_helpers.utils.provenance import add_software
 
-# "MTD  software[1]  [MS, MS:1002251, Comet, 2026.01 rev. 1 (e4f767c)]" (not the "-setting" lines)
-MZTAB_SOFTWARE_REGEX = re.compile(r"MTD\tsoftware\[\d+\]\t\[(.*)\]\s*")
+# mass difference of neighbouring isotopes (13C - 12C) in Dalton
+ISOTOPE_MASS_DIFFERENCE = 1.00335483
 
 
 def argparse_setup(subparsers: argparse._SubParsersAction):
@@ -24,7 +22,9 @@ def argparse_setup(subparsers: argparse._SubParsersAction):
     )
     parser.add_argument("--pia_peptides", help="peptides.txt from PIA output")
     parser.add_argument("--pia_proteins", help="Proteins.mzTab from PIA output")
-    parser.add_argument("--pia_PSMs", help="PSM.mzTab from PIA output")
+    parser.add_argument(
+        "--pia_PSMs", help="PSMs.mzid from PIA output (filtered by FDR and without decoys)"
+    )
     parser.add_argument("--out_hdf5", help="The HDF5 containing the extracted metrics")
     parser.add_argument(
         "--store_all_infos",
@@ -42,32 +42,13 @@ def collect(args: argparse.Namespace) -> None:
     with h5py.File(args.out_hdf5, "w") as out_h5:
         parse_protein_infos(args.pia_proteins, out_h5)
         parse_peptide_infos(args.pia_peptides, out_h5)
-        parse_psm_infos(args.pia_PSMs, out_h5, args.store_all_infos)
+
+        psms, used_software = read_pia_psms(args.pia_PSMs)
+        parse_psm_infos(psms, out_h5, args.store_all_infos)
 
         # the software used for the identification (search engine and PIA), as provenance
-        for software in read_mztab_software(args.pia_PSMs):
+        for software in used_software:
             add_software(out_h5, software["accession"], software["name"], software["version"])
-
-
-def read_mztab_software(mztab: str) -> List[Dict[str, str]]:
-    """The software ("MTD software[n]" lines: [CV, accession, name, version]) of an mzTab file."""
-    software = []
-    with open(mztab) as f:
-        for line in f:
-            match = MZTAB_SOFTWARE_REGEX.fullmatch(line)
-            if match:
-                # fields with commas are quoted (e.g. the name), but the version (last element)
-                # may also contain unquoted commas
-                fields = next(csv.reader([match.group(1)], skipinitialspace=True))
-                if len(fields) >= 4 and fields[2].strip():
-                    software.append(
-                        {
-                            "accession": fields[1].strip(),
-                            "name": fields[2].strip(),
-                            "version": ", ".join(fields[3:]).strip(),
-                        }
-                    )
-    return software
 
 
 def parse_peptide_infos(pia_peptide_csv: str, out_hdf5: h5py.File) -> None:
@@ -115,14 +96,11 @@ def parse_protein_infos(pia_proteins_mztab: str, out_hdf5: h5py.File):
         # proteins are already FDR and decoy filtered by PIA settings
         number_proteins = protein_df.shape[0]
 
-        ungrouped_proteins = list()
-        ungrouped_proteins.extend(protein_df["accession"].values.tolist())
-        ungrouped_proteins.extend(
-            protein_df[~pd.isna(protein_df["ambiguity_members"])][
-                "ambiguity_members"
-            ].values.tolist()
-        )
-        number_ungrouped_proteins = len(set(ungrouped_proteins))
+        # the ambiguity members are the further accessions of the group, separated by commas
+        ungrouped_proteins = set(protein_df["accession"])
+        for members in protein_df["ambiguity_members"].dropna():
+            ungrouped_proteins.update(member.strip() for member in members.split(","))
+        number_ungrouped_proteins = len(ungrouped_proteins)
     else:
         number_proteins = 0
         number_ungrouped_proteins = 0
@@ -168,102 +146,38 @@ def stable_mean_std(values):
     return mean, std
 
 
-def parse_psm_infos(pia_psm_mztab: str, out_hdf5: h5py.File, store_all_infos: bool = False):
-    unfiltered_psms = None
+def calculate_ppm_errors(psms: pd.DataFrame) -> pd.Series:
+    """
+    The precursor mass errors of the PSMs in ppm. If the search engine matched another isotope than
+    the monoisotopic peak, the mass difference of the isotopes is removed.
+    """
+    mass_diff = (psms["exp_mass_to_charge"] - psms["calc_mass_to_charge"]) * psms["charge"]
+    isotope_offset = (mass_diff / ISOTOPE_MASS_DIFFERENCE).round()
+    calc_mass = psms["calc_mass_to_charge"] * psms["charge"]
+    return (mass_diff - isotope_offset * ISOTOPE_MASS_DIFFERENCE) / calc_mass * 1e6
 
-    # get header for PSM FDR Score
-    with open(pia_psm_mztab) as f:
-        text = "\n".join([line for line in f if line.startswith("MTD")])
 
-    if text:
-        mzTab_header = pd.read_csv(io.StringIO(text), sep="\t", header=None)
-        psm_score_header = mzTab_header[mzTab_header[2].str.contains("MS:1002355")].iloc[-1][
-            1
-        ]  # this is the PSM-level FDR score
-        psm_score_header = psm_score_header[4:]  # remove "psm_" at beginning
+def parse_psm_infos(psms: pd.DataFrame, out_hdf5: h5py.File, store_all_infos: bool = False):
+    """Writes the PSM metrics, given the PSMs as read by `read_pia_psms`."""
+    # only PSMs, which passed the filters (e.g. FDR) of the PIA analysis
+    target_psms = psms[~psms["decoy"]]
+    psm_df = target_psms[target_psms["pass_threshold"]]
 
-        ## read in PSMs
-        with open(pia_psm_mztab) as f:
-            text = "\n".join([line for line in f if line.startswith("PS")])
+    PSM_count = psm_df.shape[0]
+    nr_psms = PSM_count if PSM_count != 0 else 1
 
-        psm_df = pd.read_csv(io.StringIO(text), sep="\t")
+    charges = psm_df["charge"]
+    charge_fractions = [(charges == z).sum() / nr_psms for z in range(1, 6)]
+    charge_fractions.append((charges > 5).sum() / nr_psms)
 
-        # remove decoys and filter for important PSM columns
-        psm_df = psm_df.loc[psm_df["opt_global_cv_MS:1002217_decoy_peptide"] == 0]
-        psm_df = psm_df.loc[
-            :,
-            [
-                "PSM_ID",
-                "sequence",
-                "accession",
-                "unique",
-                "retention_time",
-                "charge",
-                "opt_global_missed_cleavages",
-                "modifications",
-                "exp_mass_to_charge",
-                "calc_mass_to_charge",
-                "spectra_ref",
-                psm_score_header,
-            ],
-        ]
+    missed_cleavages = psm_df["missed_cleavages"]
+    miss_counts = np.array(
+        [(missed_cleavages == n).sum() for n in range(4)] + [(missed_cleavages > 3).sum()],
+        dtype=np.float64,
+    )
 
-        # group the accessions
-        gbseries = psm_df.groupby(by=["PSM_ID"])["accession"]
-        psm_df["accession"] = psm_df["PSM_ID"].map(gbseries.apply(",".join))
-        psm_df = psm_df.drop_duplicates()
-
-        unfiltered_psms = psm_df.copy()
-        unfiltered_psms.rename(columns={psm_score_header: "psm_level_fdrscore"}, inplace=True)
-
-        # filter FDR <= 0.01    # TODO: parameterize?
-        psm_df = psm_df.loc[psm_df[psm_score_header] <= 0.01]
-
-        # Calculate ppm error
-        exp_calc_diff = psm_df["exp_mass_to_charge"] - psm_df["calc_mass_to_charge"]
-        exp_calc_diff_removed_isotopes = exp_calc_diff - (exp_calc_diff.round()).astype(
-            int
-        )  # Remove Isotopes, since calc_mass expects none
-        ppm_error_df = (exp_calc_diff_removed_isotopes * 1000000) / psm_df["calc_mass_to_charge"]
-        ppm_error = ppm_error_df.to_list()
-
-        # now get all counts as QC metrics
-        PSM_count = psm_df.shape[0]
-
-        nr_psms = psm_df.shape[0] if psm_df.shape[0] != 0 else 1
-        charge_fraction_1 = psm_df[psm_df["charge"] == 1]["PSM_ID"].count() / nr_psms
-        charge_fraction_2 = psm_df[psm_df["charge"] == 2]["PSM_ID"].count() / nr_psms
-        charge_fraction_3 = psm_df[psm_df["charge"] == 3]["PSM_ID"].count() / nr_psms
-        charge_fraction_4 = psm_df[psm_df["charge"] == 4]["PSM_ID"].count() / nr_psms
-        charge_fraction_5 = psm_df[psm_df["charge"] == 5]["PSM_ID"].count() / nr_psms
-        charge_fraction_more = psm_df[psm_df["charge"] > 5]["PSM_ID"].count() / nr_psms
-        charge_fractions = [
-            charge_fraction_1,
-            charge_fraction_2,
-            charge_fraction_3,
-            charge_fraction_4,
-            charge_fraction_5,
-            charge_fraction_more,
-        ]
-
-        miss_count_0 = psm_df[psm_df["opt_global_missed_cleavages"] == 0]["PSM_ID"].count()
-        miss_count_1 = psm_df[psm_df["opt_global_missed_cleavages"] == 1]["PSM_ID"].count()
-        miss_count_2 = psm_df[psm_df["opt_global_missed_cleavages"] == 2]["PSM_ID"].count()
-        miss_count_3 = psm_df[psm_df["opt_global_missed_cleavages"] == 3]["PSM_ID"].count()
-        miss_count_more = psm_df[psm_df["opt_global_missed_cleavages"] > 3]["PSM_ID"].count()
-        miss_counts = np.array(
-            [miss_count_0, miss_count_1, miss_count_2, miss_count_3, miss_count_more],
-            dtype=np.float64,
-        )
-
-    else:
-        PSM_count = 0
-        charge_fractions = [0, 0, 0, 0, 0, 0]
-        miss_counts = miss_counts = np.array([0, 0, 0, 0, 0], dtype=np.float64)
-
-    # no (FDR-filtered) PSMs, e.g. empty file or one with only headers
-    if PSM_count == 0:
-        ppm_error = [np.nan]
+    # no PSMs passing the filters, e.g. empty file -> NaN
+    ppm_error = calculate_ppm_errors(psm_df).to_list() if PSM_count > 0 else [np.nan]
 
     mzhdf5.add_entry_to_hdf5(
         f=out_hdf5,
@@ -363,13 +277,10 @@ def parse_psm_infos(pia_psm_mztab: str, out_hdf5: h5py.File, store_all_infos: bo
         unit_name="parts per million",
     )
 
-    if store_all_infos and (unfiltered_psms is not None):
-        # TODO: fix in PIA
-        unfiltered_psms["modifications"] = unfiltered_psms["modifications"].astype("str")
-
-        column_names = unfiltered_psms.columns.tolist()
-        psms_data = [unfiltered_psms[x].astype("str") for x in column_names]
-        column_types = unfiltered_psms.dtypes.astype("str").tolist()
+    if store_all_infos and not target_psms.empty:
+        column_names = target_psms.columns.tolist()
+        psms_data = [target_psms[x].astype("str") for x in column_names]
+        column_types = target_psms.dtypes.astype("str").tolist()
 
         mzhdf5.add_table_to_hdf5(
             f=out_hdf5,
