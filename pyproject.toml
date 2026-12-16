@@ -41,14 +41,9 @@ dependencies = [
     "pandas==3.0.6",
     "plotly==7.1.0",
     "pronto==2.7.4",
-    # Not imported by this package. Provides the `psm_utils` CLI used by the macproqc nf module
-    # PSMUTILS_MZIDTOIDXML (mzIdentML -> idXML). Kept here so it is installed together with pyopenms,
-    # which its idXML writer requires; the official psm-utils biocontainer lacks pyopenms.
-    # Remove once that container ships pyopenms.
-    "psm-utils==1.5.5",
     "pymzqc==1.0.3",
     "pyopenms==3.6.0",
-    "pyteomics==4.7.5",  # psm-utils 1.5.5 requires pyteomics<5
+    "pyteomics==5.0.1",
     "scikit-learn==1.9.1",
 ]
 
