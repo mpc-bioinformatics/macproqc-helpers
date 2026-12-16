@@ -1,0 +1,387 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<MzIdentML xmlns="http://psidev.info/psi/pi/mzIdentML/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="PIAExport for PSMs" version="1.1.0" xsi:schemaLocation="http://psidev.info/psi/pi/mzIdentML/1.1 http://www.psidev.info/files/mzIdentML1.1.0.xsd" creationDate="2026-12-16T10:55:57">
+  <cvList>
+    <cv fullName="PSI-MS" version="3.86.2" uri="https://raw.githubusercontent.com/HUPO-PSI/psi-ms-CV/master/psi-ms.obo" id="PSI-MS" />
+    <cv fullName="UNIMOD" uri="http://www.unimod.org/obo/unimod.obo" id="UNIMOD" />
+    <cv fullName="Unit Ontology" uri="https://raw.githubusercontent.com/bio-ontology-research-group/unit-ontology/master/unit.obo" id="UO" />
+  </cvList>
+  <AnalysisSoftwareList>
+    <AnalysisSoftware version="1.5.9" id="software_PIA" name="PIA">
+      <SoftwareName>
+        <cvParam cvRef="PSI-MS" accession="MS:1002387" name="PIA" />
+      </SoftwareName>
+    </AnalysisSoftware>
+    <AnalysisSoftware version="2026.01 rev. 1 (e4f767c)" id="software_1" name="Comet">
+      <SoftwareName>
+        <cvParam cvRef="PSI-MS" accession="MS:1002251" name="Comet" value="" />
+      </SoftwareName>
+    </AnalysisSoftware>
+  </AnalysisSoftwareList>
+  <SequenceCollection>
+    <DBSequence searchDatabase_ref="searchDB_1" accession="P54838" id="DBSeq_P54838">
+      <cvParam cvRef="PSI-MS" accession="MS:1001344" name="AA sequence" />
+    </DBSequence>
+    <DBSequence searchDatabase_ref="searchDB_1" accession="P68871ups" id="DBSeq_P68871ups">
+      <cvParam cvRef="PSI-MS" accession="MS:1001344" name="AA sequence" />
+    </DBSequence>
+    <DBSequence searchDatabase_ref="searchDB_1" accession="P63165ups" id="DBSeq_P63165ups">
+      <cvParam cvRef="PSI-MS" accession="MS:1001344" name="AA sequence" />
+    </DBSequence>
+    <DBSequence searchDatabase_ref="searchDB_1" accession="P12081ups" id="DBSeq_P12081ups">
+      <cvParam cvRef="PSI-MS" accession="MS:1001344" name="AA sequence" />
+    </DBSequence>
+    <DBSequence searchDatabase_ref="searchDB_1" accession="O76070ups" id="DBSeq_O76070ups">
+      <cvParam cvRef="PSI-MS" accession="MS:1001344" name="AA sequence" />
+    </DBSequence>
+    <DBSequence searchDatabase_ref="searchDB_1" accession="P02788ups" id="DBSeq_P02788ups">
+      <cvParam cvRef="PSI-MS" accession="MS:1001344" name="AA sequence" />
+    </DBSequence>
+    <DBSequence searchDatabase_ref="searchDB_1" accession="P07263" id="DBSeq_P07263">
+      <cvParam cvRef="PSI-MS" accession="MS:1001344" name="AA sequence" />
+    </DBSequence>
+    <DBSequence searchDatabase_ref="searchDB_1" accession="Q06830ups" id="DBSeq_Q06830ups">
+      <cvParam cvRef="PSI-MS" accession="MS:1001344" name="AA sequence" />
+    </DBSequence>
+    <Peptide id="PEP_TKENVVQSVTSVAEK">
+      <PeptideSequence>TKENVVQSVTSVAEK</PeptideSequence>
+    </Peptide>
+    <Peptide id="PEP_LLVVYPWTQR">
+      <PeptideSequence>LLVVYPWTQR</PeptideSequence>
+    </Peptide>
+    <Peptide id="PEP_YDLTVPFAR">
+      <PeptideSequence>YDLTVPFAR</PeptideSequence>
+    </Peptide>
+    <Peptide id="PEP_RALAGTVLVHK">
+      <PeptideSequence>RALAGTVLVHK</PeptideSequence>
+    </Peptide>
+    <Peptide id="PEP_KQGGLGPMNIPLVSDPKR(8;15.9949)">
+      <PeptideSequence>KQGGLGPMNIPLVSDPKR</PeptideSequence>
+      <Modification location="8" residues="M" avgMassDelta="15.9994" monoisotopicMassDelta="15.994915">
+        <cvParam cvRef="UNIMOD" accession="UNIMOD:35" name="Oxidation" />
+      </Modification>
+    </Peptide>
+    <Peptide id="PEP_MSPILGYWK(1;15.9949)">
+      <PeptideSequence>MSPILGYWK</PeptideSequence>
+      <Modification location="1" residues="M" avgMassDelta="15.9994" monoisotopicMassDelta="15.994915">
+        <cvParam cvRef="UNIMOD" accession="UNIMOD:35" name="Oxidation" />
+      </Modification>
+    </Peptide>
+    <Peptide id="PEP_NGSDCPDKFCLFQSETK">
+      <PeptideSequence>NGSDCPDKFCLFQSETK</PeptideSequence>
+    </Peptide>
+    <PeptideEvidence dBSequence_ref="DBSeq_P68871ups" peptide_ref="PEP_LLVVYPWTQR" start="31" end="40" isDecoy="false" id="PE_LLVVYPWTQR-31-40-P68871ups" />
+    <PeptideEvidence dBSequence_ref="DBSeq_Q06830ups" peptide_ref="PEP_KQGGLGPMNIPLVSDPKR(8;15.9949)" start="92" end="109" isDecoy="false" id="PE_KQGGLGPMNIPLVSDPKR(8;15.9949)-92-109-Q06830ups" />
+    <PeptideEvidence dBSequence_ref="DBSeq_P63165ups" peptide_ref="PEP_MSPILGYWK(1;15.9949)" start="1" end="9" isDecoy="false" id="PE_MSPILGYWK(1;15.9949)-1-9-P63165ups" />
+    <PeptideEvidence dBSequence_ref="DBSeq_O76070ups" peptide_ref="PEP_TKENVVQSVTSVAEK" start="64" end="78" isDecoy="false" id="PE_TKENVVQSVTSVAEK-64-78-O76070ups" />
+    <PeptideEvidence dBSequence_ref="DBSeq_P02788ups" peptide_ref="PEP_NGSDCPDKFCLFQSETK" start="623" end="639" isDecoy="false" id="PE_NGSDCPDKFCLFQSETK-623-639-P02788ups" />
+    <PeptideEvidence dBSequence_ref="DBSeq_P07263" peptide_ref="PEP_YDLTVPFAR" start="128" end="136" isDecoy="false" id="PE_YDLTVPFAR-128-136-P07263" />
+    <PeptideEvidence dBSequence_ref="DBSeq_P54838" peptide_ref="PEP_RALAGTVLVHK" start="148" end="158" isDecoy="false" id="PE_RALAGTVLVHK-148-158-P54838" />
+    <PeptideEvidence dBSequence_ref="DBSeq_P12081ups" peptide_ref="PEP_YDLTVPFAR" start="129" end="137" isDecoy="false" id="PE_YDLTVPFAR-129-137-P12081ups" />
+  </SequenceCollection>
+  <AnalysisCollection>
+    <SpectrumIdentification spectrumIdentificationProtocol_ref="identProtocol_1_1" spectrumIdentificationList_ref="spectrum_identification_list" id="specIdent_1_1">
+      <InputSpectra spectraData_ref="spectraData_1" />
+      <SearchDatabaseRef searchDatabase_ref="searchDB_1" />
+    </SpectrumIdentification>
+  </AnalysisCollection>
+  <AnalysisProtocolCollection>
+    <SpectrumIdentificationProtocol analysisSoftware_ref="software_1" id="identProtocol_1_1">
+      <SearchType>
+        <cvParam cvRef="PSI-MS" accession="MS:1001083" name="ms-ms search" />
+      </SearchType>
+      <AdditionalSearchParams>
+        <cvParam cvRef="PSI-MS" accession="MS:1001211" name="parent mass type mono" />
+        <cvParam cvRef="PSI-MS" accession="MS:1001256" name="fragment mass type mono" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002495" name="no special processing" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002495" name="no special processing" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002392" name="PIA:PSM sets created" value="false" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002390" name="PIA:FDRScore calculated" value="true" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002393" name="PIA:used top identifications for FDR" value="1" />
+        <userParam name="# comet_version" value="2026.01 rev. 1" />
+        <userParam name="activation_method" value="ALL" />
+        <userParam name="add_A_alanine" value="0.000000" />
+        <userParam name="add_B_user_amino_acid" value="0.000000" />
+        <userParam name="add_C_cysteine" value="57.021464" />
+        <userParam name="add_Cterm_peptide" value="0.000000" />
+        <userParam name="add_Cterm_protein" value="0.000000" />
+        <userParam name="add_D_aspartic_acid" value="0.000000" />
+        <userParam name="add_E_glutamic_acid" value="0.000000" />
+        <userParam name="add_F_phenylalanine" value="0.000000" />
+        <userParam name="add_G_glycine" value="0.000000" />
+        <userParam name="add_H_histidine" value="0.000000" />
+        <userParam name="add_I_isoleucine" value="0.000000" />
+        <userParam name="add_J_user_amino_acid" value="0.000000" />
+        <userParam name="add_K_lysine" value="0.000000" />
+        <userParam name="add_L_leucine" value="0.000000" />
+        <userParam name="add_M_methionine" value="0.000000" />
+        <userParam name="add_N_asparagine" value="0.000000" />
+        <userParam name="add_Nterm_peptide" value="0.000000" />
+        <userParam name="add_Nterm_protein" value="0.000000" />
+        <userParam name="add_O_pyrrolysine" value="0.000000" />
+        <userParam name="add_P_proline" value="0.000000" />
+        <userParam name="add_Q_glutamine" value="0.000000" />
+        <userParam name="add_R_arginine" value="0.000000" />
+        <userParam name="add_S_serine" value="0.000000" />
+        <userParam name="add_T_threonine" value="0.000000" />
+        <userParam name="add_U_selenocysteine" value="0.000000" />
+        <userParam name="add_V_valine" value="0.000000" />
+        <userParam name="add_W_tryptophan" value="0.000000" />
+        <userParam name="add_X_user_amino_acid" value="0.000000" />
+        <userParam name="add_Y_tyrosine" value="0.000000" />
+        <userParam name="add_Z_user_amino_acid" value="0.000000" />
+        <userParam name="allowed_missed_cleavage" value="2" />
+        <userParam name="clear_mz_range" value="0.000000 0.000000" />
+        <userParam name="clip_nterm_methionine" value="0" />
+        <userParam name="database_name" value="yeast_UPS_decoy.fasta" />
+        <userParam name="decoy_prefix" value="DECOY_" />
+        <userParam name="decoy_search" value="0" />
+        <userParam name="digest_mass_range" value="600.000000 5000.000000" />
+        <userParam name="equal_I_and_L" value="0" />
+        <userParam name="fragment_bin_offset" value="0.000000" />
+        <userParam name="fragment_bin_tol" value="0.200000" />
+        <userParam name="isotope_error" value="2" />
+        <userParam name="mass_offsets" value="" />
+        <userParam name="max_duplicate_proteins" value="-1" />
+        <userParam name="max_fragment_charge" value="3" />
+        <userParam name="max_precursor_charge" value="6" />
+        <userParam name="max_variable_mods_in_peptide" value="5" />
+        <userParam name="min_precursor_charge" value="1" />
+        <userParam name="minimum_intensity" value="0.000000" />
+        <userParam name="minimum_peaks" value="10" />
+        <userParam name="ms_level" value="2" />
+        <userParam name="num_enzyme_termini" value="2" />
+        <userParam name="num_output_lines" value="5" />
+        <userParam name="num_threads" value="6" />
+        <userParam name="output_mzidentmlfile" value="1" />
+        <userParam name="output_pepxmlfile" value="0" />
+        <userParam name="output_percolatorfile" value="0" />
+        <userParam name="output_sqtfile" value="0" />
+        <userParam name="output_txtfile" value="0" />
+        <userParam name="override_charge" value="0" />
+        <userParam name="peptide_length_range" value="5 50" />
+        <userParam name="peptide_mass_tolerance_lower" value="-20.000000" />
+        <userParam name="peptide_mass_tolerance_upper" value="20.000000" />
+        <userParam name="peptide_mass_units" value="2" />
+        <userParam name="percentage_base_peak" value="0.000000" />
+        <userParam name="precursor_charge" value="0 0" />
+        <userParam name="precursor_tolerance_type" value="1" />
+        <userParam name="remove_precursor_peak" value="0" />
+        <userParam name="remove_precursor_tolerance" value="1.500000" />
+        <userParam name="require_variable_mod" value="0" />
+        <userParam name="sample_enzyme_number" value="1" />
+        <userParam name="scan_range" value="0 0" />
+        <userParam name="search_enzyme2_number" value="0" />
+        <userParam name="search_enzyme_number" value="1" />
+        <userParam name="spectrum_batch_size" value="15000" />
+        <userParam name="theoretical_fragment_ions" value="0" />
+        <userParam name="use_A_ions" value="0" />
+        <userParam name="use_B_ions" value="1" />
+        <userParam name="use_C_ions" value="0" />
+        <userParam name="use_NL_ions" value="0" />
+        <userParam name="use_X_ions" value="0" />
+        <userParam name="use_Y_ions" value="1" />
+        <userParam name="use_Z1_ions" value="0" />
+        <userParam name="use_Z_ions" value="0" />
+        <userParam name="variable_mod01" value=" 15.9949 M 0 3 -1 0 0 0.0" />
+        <userParam name="variable_mod02" value=" 0.0 X 0 3 -1 0 0 0.0" />
+        <userParam name="variable_mod03" value=" 0.0 X 0 3 -1 0 0 0.0" />
+        <userParam name="variable_mod04" value=" 0.0 X 0 3 -1 0 0 0.0" />
+        <userParam name="variable_mod05" value=" 0.0 X 0 3 -1 0 0 0.0" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002495" name="no special processing" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002392" name="PIA:PSM sets created" value="false" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002390" name="PIA:FDRScore calculated" value="true" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002393" name="PIA:used top identifications for FDR" value="1" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002400" name="PIA:filter" value="psm_accessions_filter not regex_only DECOY_.*" />
+      </AdditionalSearchParams>
+      <ModificationParams>
+        <SearchModification fixedMod="true" massDelta="57.021465" residues="C">
+          <cvParam cvRef="UNIMOD" accession="UNIMOD:4" name="Carbamidomethyl" />
+        </SearchModification>
+        <SearchModification fixedMod="false" massDelta="15.9949" residues="M">
+          <cvParam cvRef="UNIMOD" accession="UNIMOD:35" name="Oxidation" />
+        </SearchModification>
+      </ModificationParams>
+      <Enzymes>
+        <Enzyme semiSpecific="false" missedCleavages="2" id="enzyme_1_1">
+          <SiteRegexp>((?&lt;=[KR])(?!P))</SiteRegexp>
+          <EnzymeName>
+            <cvParam cvRef="PSI-MS" accession="MS:1001251" name="Trypsin" />
+          </EnzymeName>
+        </Enzyme>
+      </Enzymes>
+      <FragmentTolerance>
+        <cvParam cvRef="PSI-MS" accession="MS:1001412" name="search tolerance plus value" value="0.100000" unitAccession="UO:0000221" unitName="dalton" unitCvRef="UO" />
+        <cvParam cvRef="PSI-MS" accession="MS:1001413" name="search tolerance minus value" value="0.100000" unitAccession="UO:0000221" unitName="dalton" unitCvRef="UO" />
+      </FragmentTolerance>
+      <ParentTolerance>
+        <cvParam cvRef="PSI-MS" accession="MS:1001412" name="search tolerance plus value" value="-20.000000" unitAccession="UO:0000169" unitName="parts per million" unitCvRef="UO" />
+        <cvParam cvRef="PSI-MS" accession="MS:1001413" name="search tolerance minus value" value="20.000000" unitAccession="UO:0000169" unitName="parts per million" unitCvRef="UO" />
+      </ParentTolerance>
+      <Threshold>
+        <cvParam cvRef="PSI-MS" accession="MS:1001494" name="no threshold" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="0.05" />
+        <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="0.01" />
+      </Threshold>
+    </SpectrumIdentificationProtocol>
+  </AnalysisProtocolCollection>
+  <DataCollection>
+    <Inputs>
+      <SourceFile location="../in.pia.xml" id="sf_pia_xml" name="PIA-XML-file">
+        <ExternalFormatDocumentation>https://github.com/mpc-bioinformatics/pia</ExternalFormatDocumentation>
+        <FileFormat>
+          <cvParam cvRef="PSI-MS" accession="MS:1002388" name="PIA XML format" />
+        </FileFormat>
+      </SourceFile>
+      <SearchDatabase location="yeast_UPS_decoy.fasta" id="searchDB_1">
+        <FileFormat>
+          <cvParam cvRef="PSI-MS" accession="MS:1001348" name="FASTA format" />
+        </FileFormat>
+        <DatabaseName>
+          <userParam name="yeast_UPS_decoy.fasta" />
+        </DatabaseName>
+        <cvParam cvRef="PSI-MS" accession="MS:1001073" name="database type amino acid" />
+        <cvParam cvRef="PSI-MS" accession="MS:1001283" name="decoy DB accession regexp" value="DECOY_.*" />
+        <cvParam cvRef="PSI-MS" accession="MS:1001283" name="decoy DB accession regexp" value="DECOY_.*" />
+      </SearchDatabase>
+      <SpectraData location="sample_one_raw.mzML" id="spectraData_1">
+        <FileFormat>
+          <cvParam cvRef="PSI-MS" accession="MS:1000584" name="mzML file" />
+        </FileFormat>
+        <SpectrumIDFormat>
+          <cvParam cvRef="PSI-MS" accession="MS:1001530" name="mzML unique identifier" />
+        </SpectrumIDFormat>
+      </SpectraData>
+    </Inputs>
+    <AnalysisData>
+      <SpectrumIdentificationList id="spectrum_identification_list">
+        <SpectrumIdentificationResult spectrumID="108" spectraData_ref="spectraData_1" id="3:1:540.293:29.0:108">
+          <SpectrumIdentificationItem chargeState="3" experimentalMassToCharge="540.2933" calculatedMassToCharge="540.293065" peptide_ref="PEP_TKENVVQSVTSVAEK" rank="0" passThreshold="true" id="3:1:540.293::29.0:TKENVVQSVTSVAEK">
+            <PeptideEvidenceRef peptideEvidence_ref="PE_TKENVVQSVTSVAEK-64-78-O76070ups" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001121" name="number of matched peaks" value="13.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002252" name="Comet:xcorr" value="2.585" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002253" name="Comet:deltacn" value="0.5946" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002255" name="Comet:spscore" value="113.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002256" name="Comet:sprank" value="1.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002257" name="Comet:expectation value" value="1.13E-6" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="8.123652048885695E-8" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="8.123652048885695E-8" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="28.6975" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="28.6975" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001362" name="number of unmatched peaks" value="43" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000894" name="retention time" value="28.6975" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+          </SpectrumIdentificationItem>
+          <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="28.6975" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+        </SpectrumIdentificationResult>
+        <SpectrumIdentificationResult spectrumID="212" spectraData_ref="spectraData_1" id="2:1:541.288:43.0:212">
+          <SpectrumIdentificationItem chargeState="2" experimentalMassToCharge="541.2878" calculatedMassToCharge="541.287474" peptide_ref="PEP_YDLTVPFAR" rank="0" passThreshold="true" id="2:1:541.288::43.0:YDLTVPFAR">
+            <PeptideEvidenceRef peptideEvidence_ref="PE_YDLTVPFAR-128-136-P07263" />
+            <PeptideEvidenceRef peptideEvidence_ref="PE_YDLTVPFAR-129-137-P12081ups" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001121" name="number of matched peaks" value="12.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002252" name="Comet:xcorr" value="2.233" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002253" name="Comet:deltacn" value="0.5849" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002255" name="Comet:spscore" value="519.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002256" name="Comet:sprank" value="1.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002257" name="Comet:expectation value" value="1.33E-4" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="9.561466570812368E-6" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="9.561466570812368E-6" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="42.8586" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="42.8586" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001362" name="number of unmatched peaks" value="4" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000894" name="retention time" value="42.8586" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+          </SpectrumIdentificationItem>
+          <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="42.8586" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+        </SpectrumIdentificationResult>
+        <SpectrumIdentificationResult spectrumID="217" spectraData_ref="spectraData_1" id="2:1:555.787:43.0:217">
+          <SpectrumIdentificationItem chargeState="2" experimentalMassToCharge="555.7865" calculatedMassToCharge="555.786245" peptide_ref="PEP_MSPILGYWK(1;15.9949)" rank="0" passThreshold="true" id="2:1:555.787:[1,15.9949]:43.0:MSPILGYWK">
+            <PeptideEvidenceRef peptideEvidence_ref="PE_MSPILGYWK(1;15.9949)-1-9-P63165ups" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001121" name="number of matched peaks" value="5.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002252" name="Comet:xcorr" value="1.396" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002253" name="Comet:deltacn" value="0.4384" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002255" name="Comet:spscore" value="39.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002256" name="Comet:sprank" value="5.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002257" name="Comet:expectation value" value="0.00213" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="1.5312724658519053E-4" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="1.5312724658519053E-4" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="43.4163" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="43.4163" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001362" name="number of unmatched peaks" value="11" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000894" name="retention time" value="43.4163" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+          </SpectrumIdentificationItem>
+          <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="43.4163" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+        </SpectrumIdentificationResult>
+        <SpectrumIdentificationResult spectrumID="262" spectraData_ref="spectraData_1" id="2:1:638.363:51.0:262">
+          <SpectrumIdentificationItem chargeState="2" experimentalMassToCharge="638.3625" calculatedMassToCharge="637.866423" peptide_ref="PEP_LLVVYPWTQR" rank="0" passThreshold="true" id="2:1:638.363::51.0:LLVVYPWTQR">
+            <PeptideEvidenceRef peptideEvidence_ref="PE_LLVVYPWTQR-31-40-P68871ups" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001121" name="number of matched peaks" value="12.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002252" name="Comet:xcorr" value="2.114" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002253" name="Comet:deltacn" value="0.4546" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002255" name="Comet:spscore" value="613.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002256" name="Comet:sprank" value="1.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002257" name="Comet:expectation value" value="4.31E-5" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="3.098490294751977E-6" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="3.098490294751977E-6" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="51.4306" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="51.4306" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001362" name="number of unmatched peaks" value="6" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000894" name="retention time" value="51.4306" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+          </SpectrumIdentificationItem>
+          <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="51.4306" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+        </SpectrumIdentificationResult>
+        <SpectrumIdentificationResult spectrumID="289" spectraData_ref="spectraData_1" id="2:1:583.859:56.0:289">
+          <SpectrumIdentificationItem chargeState="2" experimentalMassToCharge="583.8592" calculatedMassToCharge="582.864214" peptide_ref="PEP_RALAGTVLVHK" rank="0" passThreshold="true" id="2:1:583.859::56.0:RALAGTVLVHK">
+            <PeptideEvidenceRef peptideEvidence_ref="PE_RALAGTVLVHK-148-158-P54838" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001121" name="number of matched peaks" value="10.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002252" name="Comet:xcorr" value="1.085" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002253" name="Comet:deltacn" value="0.3152" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002255" name="Comet:spscore" value="64.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002256" name="Comet:sprank" value="4.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002257" name="Comet:expectation value" value="0.0154" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="0.0011071171818835372" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="0.0011071171818835372" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="56.4352" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="56.4352" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001362" name="number of unmatched peaks" value="10" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000894" name="retention time" value="56.4352" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+          </SpectrumIdentificationItem>
+          <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="56.4352" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+        </SpectrumIdentificationResult>
+        <SpectrumIdentificationResult spectrumID="186" spectraData_ref="spectraData_1" id="3:1:678.627:39.0:186">
+          <SpectrumIdentificationItem chargeState="3" experimentalMassToCharge="678.627" calculatedMassToCharge="678.296152" peptide_ref="PEP_NGSDCPDKFCLFQSETK" rank="0" passThreshold="true" id="3:1:678.627::39.0:NGSDCPDKFCLFQSETK">
+            <PeptideEvidenceRef peptideEvidence_ref="PE_NGSDCPDKFCLFQSETK-623-639-P02788ups" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001121" name="number of matched peaks" value="9.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002252" name="Comet:xcorr" value="1.934" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002253" name="Comet:deltacn" value="0.4312" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002255" name="Comet:spscore" value="75.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002256" name="Comet:sprank" value="2.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002257" name="Comet:expectation value" value="0.0815" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="0.005859094176851187" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="0.005859094176851187" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="39.0042" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="39.0042" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001362" name="number of unmatched peaks" value="55" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000894" name="retention time" value="39.0042" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+          </SpectrumIdentificationItem>
+          <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="39.0042" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+        </SpectrumIdentificationResult>
+        <SpectrumIdentificationResult spectrumID="141" spectraData_ref="spectraData_1" id="3:1:641.688:33.0:141">
+          <SpectrumIdentificationItem chargeState="3" experimentalMassToCharge="641.6881" calculatedMassToCharge="641.687527" peptide_ref="PEP_KQGGLGPMNIPLVSDPKR(8;15.9949)" rank="0" passThreshold="true" id="3:1:641.688:[8,15.9949]:33.0:KQGGLGPMNIPLVSDPKR">
+            <PeptideEvidenceRef peptideEvidence_ref="PE_KQGGLGPMNIPLVSDPKR(8;15.9949)-92-109-Q06830ups" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001121" name="number of matched peaks" value="11.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002252" name="Comet:xcorr" value="1.801" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002253" name="Comet:deltacn" value="0.2676" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002255" name="Comet:spscore" value="84.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002256" name="Comet:sprank" value="11.0" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002257" name="Comet:expectation value" value="0.102" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="0.007332854061826025" />
+            <cvParam cvRef="PSI-MS" accession="MS:1002355" name="PSM-level FDRScore" value="0.007332854061826025" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="33.0016" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="33.0016" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+            <cvParam cvRef="PSI-MS" accession="MS:1001362" name="number of unmatched peaks" value="57" />
+            <cvParam cvRef="PSI-MS" accession="MS:1000894" name="retention time" value="33.0016" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+          </SpectrumIdentificationItem>
+          <cvParam cvRef="PSI-MS" accession="MS:1000016" name="scan start time" value="33.0016" unitAccession="UO:0000010" unitName="second" unitCvRef="UO" />
+        </SpectrumIdentificationResult>
+      </SpectrumIdentificationList>
+    </AnalysisData>
+  </DataCollection>
+</MzIdentML>

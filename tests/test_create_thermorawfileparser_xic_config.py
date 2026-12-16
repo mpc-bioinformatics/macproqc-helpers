@@ -9,6 +9,8 @@ from macproqc_helpers.helpers import create_thermorawfileparser_xic_config
 RESOURCES = Path(__file__).parent / "data"
 SPIKEINS_MZTAB = RESOURCES / "spikeins_small.mzTab"
 SPIKEINS_MZTAB_2 = RESOURCES / "spikeins_small_2.mzTab"
+# the same PSMs as in SPIKEINS_MZTAB
+SPIKEINS_MZID = RESOURCES / "spikeins_small.mzid"
 
 
 @pytest.fixture
@@ -27,12 +29,13 @@ def spikeins_csv(tmp_path):
     return str(path)
 
 
-def _run_create(spikeins_csv, tmp_path, mztab=None):
+def _run_create(spikeins_csv, tmp_path, mztab=None, mzid=None):
     out_json = tmp_path / "out.json"
     out_idents = tmp_path / "out_idents.csv"
     args = argparse.Namespace(
         spikeins=spikeins_csv,
         mztab=mztab,
+        mzid=mzid,
         xic_definition_json_out=str(out_json),
         id_counts_out=str(out_idents),
     )
@@ -103,3 +106,24 @@ def test_with_multiple_identification_files(spikeins_csv, tmp_path):
     # no id, initial RT
     assert entries["iRT08-niID"]["rt_start"] == pytest.approx(70.4442816666)
     assert entries["iRT08-niID"]["rt_end"] == pytest.approx(80.4442816666)
+
+
+def test_mzid_gives_same_result_as_mztab(spikeins_csv, tmp_path):
+    assert _run_create(spikeins_csv, tmp_path, mzid=[str(SPIKEINS_MZID)]) == _run_create(
+        spikeins_csv, tmp_path, mztab=[str(SPIKEINS_MZTAB)]
+    )
+
+
+def test_mzid_combined_with_mztab(spikeins_csv, tmp_path):
+    """E.g. the mzid of the unlabelled and the mzTab of the labelled search."""
+    assert _run_create(
+        spikeins_csv, tmp_path, mzid=[str(SPIKEINS_MZID)], mztab=[str(SPIKEINS_MZTAB_2)]
+    ) == _run_create(spikeins_csv, tmp_path, mztab=[str(SPIKEINS_MZTAB), str(SPIKEINS_MZTAB_2)])
+
+
+def test_empty_mzid_is_like_no_identifications(spikeins_csv, tmp_path):
+    empty = tmp_path / "empty.mzid"
+    empty.touch()
+    assert _run_create(spikeins_csv, tmp_path, mzid=[str(empty)]) == _run_create(
+        spikeins_csv, tmp_path
+    )

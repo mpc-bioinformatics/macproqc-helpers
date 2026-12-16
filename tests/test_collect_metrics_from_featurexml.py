@@ -63,6 +63,7 @@ def test_feature_metrics(
             featurexml="run.featureXML",
             out_hdf5="out.hdf5",
             report_up_to_charge=REPORT_UP_TO_CHARGE,
+            skip_ident_metrics=False,
         )
     )
 
@@ -78,3 +79,23 @@ def test_feature_metrics(
 
     # nothing else is written into the working directory
     assert {p.name for p in tmp_path.iterdir()} == {"run.featureXML", "out.hdf5"}
+
+
+def test_skip_ident_metrics(tmp_path):
+    """Without an identification, the metrics of the identified features are not written."""
+    featurexml = tmp_path / "run.featureXML"
+    out_hdf5 = tmp_path / "out.hdf5"
+    _write_featurexml(featurexml, FEATURES_WITHOUT_IDS)
+
+    collect_metrics_from_featurexml(
+        argparse.Namespace(
+            featurexml=str(featurexml),
+            out_hdf5=str(out_hdf5),
+            report_up_to_charge=REPORT_UP_TO_CHARGE,
+            skip_ident_metrics=True,
+        )
+    )
+
+    with h5py.File(out_hdf5, "r") as f:
+        assert set(f.keys()) == {"MS:4000102 ! nr_features", "MS:4000207 ! features_charges"}
+        assert f["MS:4000102 ! nr_features"][0] == 7
